@@ -162,8 +162,9 @@ export default function SettingsView({
   };
 
   const sectionStyle = {
-    border: '1px solid var(--border)',
+    border: 'var(--border-hairline) solid var(--border)',
     backgroundColor: 'var(--surface-1)',
+    borderRadius: 'var(--radius-card, 20px)',
     padding: 'var(--space-4)',
     display: 'flex',
     flexDirection: 'column',
@@ -274,7 +275,10 @@ export default function SettingsView({
 
         {/* 3. Hesap & Güvenlik */}
         <section style={sectionStyle}>
-          <h2 style={{ fontSize: '16px', fontWeight: 700 }}>Hesap ve oturum</h2>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
+            <h2 style={{ fontSize: '16px', fontWeight: 700 }}>Hesap ve oturum</h2>
+            <span data-pacey-dock="seat" data-pacey-mood="wink" style={{ '--pacey-size': '36px' }} />
+          </div>
           <div style={rowStyle}>
             <div>
               <strong id="account-email" style={{ fontSize: '14px' }}>

@@ -46,20 +46,24 @@ export default function OnboardingStarter({ onAddStarterHabits, onOpenCustomModa
 
   return (
     <div
+      className="hf-room hf-room--sky"
       style={{
         padding: 'var(--space-6)',
-        border: '1px solid var(--border)',
+        border: 'var(--border-hairline) solid var(--border)',
         background: 'var(--surface-1)',
         textAlign: 'left',
       }}
     >
-      <div style={{ marginBottom: 'var(--space-4)' }}>
-        <h2 style={{ fontSize: '18px', color: 'var(--fg)', margin: '0 0 var(--space-1)', fontWeight: 700 }}>
-          Günlük düzenini 30 saniyede kur
-        </h2>
-        <p style={{ color: 'var(--fg-muted)', fontSize: '13px', margin: 0, lineHeight: 1.4 }}>
-          En fazla 3 alışkanlık seç; bugün ilk adımını hemen işaretle.
-        </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', marginBottom: 'var(--space-4)' }}>
+        <div>
+          <h2 style={{ fontSize: '20px', color: 'var(--fg)', margin: '0 0 var(--space-1)', fontWeight: 800 }}>
+            Günlük düzenini 30 saniyede kur
+          </h2>
+          <p style={{ color: 'var(--fg-muted)', fontSize: '14px', margin: 0, lineHeight: 1.45 }}>
+            En fazla 3 alışkanlık seç; bugün ilk adımını hemen işaretle.
+          </p>
+        </div>
+        <span data-pacey-dock="seat" data-pacey-drag="" style={{ '--pacey-size': '56px' }} />
       </div>
 
       <div
@@ -78,8 +82,10 @@ export default function OnboardingStarter({ onAddStarterHabits, onOpenCustomModa
             <button
               key={preset.id}
               type="button"
+              data-pacey-host=""
               aria-pressed={isSelected}
               onClick={() => togglePreset(preset.id)}
+              className="starter-preset-btn"
               style={{
                 minHeight: '56px',
                 padding: 'var(--space-3)',
@@ -88,14 +94,16 @@ export default function OnboardingStarter({ onAddStarterHabits, onOpenCustomModa
                 justifyContent: 'space-between',
                 gap: 'var(--space-3)',
                 textAlign: 'left',
-                border: isSelected ? '2px solid var(--signal)' : '1px solid var(--border)',
-                background: isSelected ? 'var(--surface-2)' : 'var(--bg)',
+                border: isSelected ? '2px solid var(--border-strong)' : '1.5px solid var(--border)',
+                background: isSelected ? 'var(--hf-butter-soft, var(--surface-2))' : 'var(--bg)',
                 color: 'var(--fg)',
+                borderRadius: 'var(--radius-card, 20px)',
                 cursor: 'pointer',
               }}
             >
+              <span data-pacey-dock="perch" style={{ '--pacey-size': '30px' }} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {preset.name}
                 </div>
                 <div className="mono" style={{ fontSize: '11px', color: 'var(--fg-muted)', marginTop: '2px' }}>
@@ -112,6 +120,7 @@ export default function OnboardingStarter({ onAddStarterHabits, onOpenCustomModa
         <Button
           variant="primary"
           size="md"
+          data-pacey-cheer="hop"
           disabled={selectedIds.length === 0 || submitting}
           loading={submitting}
           style={{ flex: '1 1 180px' }}

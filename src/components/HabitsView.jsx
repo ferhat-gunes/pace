@@ -84,10 +84,12 @@ export default function HabitsView({
     return (
       <article
         key={habit.id}
+        data-pacey-host=""
         className="habit-row habit-management-row"
         aria-busy={pendingId === habit.id}
         style={{ padding: 0 }}
       >
+        <span data-pacey-dock="perch" style={{ '--pacey-size': '32px' }} />
         <button
           type="button"
           onClick={() => {
@@ -121,7 +123,8 @@ export default function HabitsView({
                     gap: 4,
                     fontSize: '11px',
                     fontWeight: 700,
-                    padding: '1px 6px',
+                    padding: '2px 8px',
+                    borderRadius: '999px',
                     border: '1px solid var(--border)',
                     background: 'var(--surface-2)',
                     color: 'var(--fg)',
@@ -158,7 +161,7 @@ export default function HabitsView({
   return (
     <section className="page-view" id="view-habits" aria-labelledby="habits-title">
       <div
-        className="page-heading"
+        className="page-heading hf-room hf-room--sky"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -168,14 +171,22 @@ export default function HabitsView({
           gap: 'var(--space-3)',
         }}
       >
-        <div>
-          <h1 id="habits-title" style={{ margin: 0 }}>Alışkanlıklar</h1>
-          <p className="section-subtitle mono" style={{ margin: 'var(--space-1) 0 0' }}>
-            {activeCount} aktif alışkanlık{pausedCount > 0 ? ` · ${pausedCount} duraklatılmış` : ''}
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+          <span
+            data-pacey-dock="seat"
+            data-pacey-drag=""
+            data-pacey-mood={search.trim() ? 'scan' : undefined}
+            style={{ '--pacey-size': '48px' }}
+          />
+          <div>
+            <h1 id="habits-title" style={{ margin: 0 }}>Alışkanlıklar</h1>
+            <p className="section-subtitle mono" style={{ margin: 'var(--space-1) 0 0' }}>
+              {activeCount} aktif alışkanlık{pausedCount > 0 ? ` · ${pausedCount} duraklatılmış` : ''}
+            </p>
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-          <Button variant="primary" size="md" aria-label="Yeni alışkanlık ekle" onClick={onOpenAddModal}>
+          <Button variant="primary" size="md" data-pacey-cheer="hop" aria-label="Yeni alışkanlık ekle" onClick={onOpenAddModal}>
             <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Alışkanlık Ekle</span>
           </Button>

@@ -161,20 +161,19 @@
 
 [data-theme^="playful"] .brand,
 [data-theme^="playful"] .mobile-brand {
-  font-family: 'Permanent Marker', 'Rubik', system-ui, sans-serif;
-  letter-spacing: 0.04em;
-  border-radius: 14px;
+  font-family: var(--font-display);
+  padding: 6px 12px;
+  border-radius: 16px;
   background: var(--pp-sunflower);
   color: #29221E;
   border: 2px solid #29221E;
   box-shadow: 0 3.5px 0 #29221E;
-  transform: rotate(-2deg);
   transition: transform 220ms var(--pp-spring), box-shadow 220ms var(--pp-spring);
 }
 
 [data-theme^="playful"] .brand:hover,
 [data-theme^="playful"] .mobile-brand:hover {
-  transform: translateY(-2px) rotate(1deg) scale(1.03);
+  transform: translateY(-2px) scale(1.02);
   box-shadow: 0 5px 0 #29221E;
 }
 

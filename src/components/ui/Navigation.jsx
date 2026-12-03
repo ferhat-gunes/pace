@@ -6,25 +6,25 @@ import { IconButton } from './Button.jsx';
 export function Header({ title, subtitle, actions, className = '' }) {
   return (
     <header
-      className={`db-header ${className}`.trim()}
+      className={`db-header hf-room hf-room--lilac ${className}`.trim()}
       style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: 'var(--space-4)',
-        padding: '0 0 var(--space-4)',
-        borderBottom: 'var(--border-hairline) solid var(--border)',
-        backgroundColor: 'var(--bg)',
       }}
     >
-      <div>
-        <h1>{title}</h1>
-        {subtitle ? (
-          <p className="mono" style={{ fontSize: '12px', color: 'var(--fg-muted)', marginTop: 'var(--space-1)' }}>
-            {subtitle}
-          </p>
-        ) : null}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+        <span data-pacey-dock="seat" data-pacey-drag="" style={{ '--pacey-size': '48px' }} />
+        <div>
+          <h1>{title}</h1>
+          {subtitle ? (
+            <p className="mono" style={{ fontSize: '12px', color: 'var(--fg-muted)', marginTop: 'var(--space-1)' }}>
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
       </div>
       {actions ? <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>{actions}</div> : null}
     </header>

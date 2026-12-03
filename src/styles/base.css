@@ -1,15 +1,10 @@
-/* Disciplined Brutalism Base Styles — PACE */
+/* ==========================================================================
+   PACE Base Styles — Bricolage Grotesque Typography & Accessible Resets
+   ========================================================================== */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
-}
-
-:root:not([data-theme^="playful"]) *,
-:root:not([data-theme^="playful"]) *::before,
-:root:not([data-theme^="playful"]) *::after {
-  border-radius: 0 !important;
-  box-shadow: none !important;
 }
 
 html {
@@ -17,7 +12,8 @@ html {
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: 16px;
-  line-height: 1.45;
+  font-weight: 500;
+  line-height: 1.48;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -32,16 +28,21 @@ body {
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.035em;
   margin: 0;
   color: var(--fg);
 }
 
 h1 {
-  font-size: clamp(26px, 3vw, 32px);
+  font-size: clamp(26px, 3.2vw, 36px);
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+}
+
+h2 {
+  letter-spacing: -0.025em;
   line-height: 1.15;
-  letter-spacing: -0.02em;
 }
 
 p {
@@ -70,7 +71,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--border-strong);
   outline-offset: 2px;
 }
 
@@ -84,6 +85,42 @@ main[tabindex="-1"]:focus-visible {
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Emotional "Room" Containers inspired by heyfonty.com */
+.hf-room {
+  border-radius: var(--radius-room, 28px);
+  padding: var(--space-5);
+  border: var(--border-hairline) solid var(--border);
+  background-color: var(--surface-1);
+}
+
+.hf-room--butter {
+  background-color: var(--hf-butter-soft, var(--surface-1));
+  border-color: var(--hf-butter-border, var(--border));
+}
+
+.hf-room--mint {
+  background-color: var(--hf-mint-soft, var(--surface-1));
+  border-color: var(--hf-mint-border, var(--border));
+}
+
+.hf-room--lilac {
+  background-color: var(--hf-lilac-soft, var(--surface-1));
+  border-color: var(--hf-lilac-border, var(--border));
+}
+
+.hf-room--sky {
+  background-color: var(--hf-sky-soft, var(--surface-1));
+  border-color: var(--hf-sky-border, var(--border));
+}
+
+@media (max-width: 767px) {
+  .hf-room {
+    border-radius: 22px;
+    padding: var(--space-4);
+  }
 }
 
 .sr-only {

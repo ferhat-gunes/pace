@@ -1,0 +1,446 @@
+/* ==========================================================================
+   PACE Mascot ("Pacey") & Live Wordmark Eye Animations
+   Pure HTML + CSS em-scaled anatomy inspired by heyfonty.com
+   ========================================================================== */
+
+:root,
+[data-theme="light"],
+[data-theme="playful"] {
+  --pacey-bg: #111111;
+  --pacey-eye: #FFFFFF;
+}
+
+[data-theme="dark"],
+[data-theme="playful-dark"] {
+  --pacey-bg: #FFFFFF;
+  --pacey-eye: #111111;
+}
+
+/* --- Live Wordmark ('pace' SVG) Eye Tracking & Blink --- */
+@keyframes pace-logo-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+
+.pace-wordmark-wrap {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
+.pace-wordmark {
+  display: block;
+  height: 1em;
+  width: auto;
+  overflow: visible;
+  --logo-look-x: 0;
+  --logo-look-y: 0;
+}
+
+.pace-wordmark__eyes {
+  transform: translate(
+    calc(var(--logo-look-x, 0) * 34px),
+    calc(var(--logo-look-y, 0) * 26px)
+  );
+  transition: transform 0.12s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pace-wordmark__eye {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: pace-logo-blink 5.4s infinite;
+  transition: y 0.15s ease, height 0.15s ease;
+}
+
+.pace-wordmark-wrap[data-logo-mood="happy"] .pace-wordmark {
+  animation: pacey-wordmark-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes pacey-wordmark-pop {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-3px) scale(1.03); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* --- Dock & Perch Slots --- */
+[data-pacey-dock="seat"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--pacey-size, 52px);
+  height: var(--pacey-size, 52px);
+  flex-shrink: 0;
+  z-index: 5;
+}
+
+[data-pacey-host] {
+  position: relative;
+}
+
+[data-pacey-dock="perch"] {
+  position: absolute;
+  top: calc(var(--pacey-size, 34px) * -0.36);
+  right: 18px;
+  width: var(--pacey-size, 34px);
+  height: var(--pacey-size, 34px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* --- Mascot Core Body --- */
+.pacey {
+  --pacey-look-x: 0;
+  --pacey-look-y: 0;
+  position: relative;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  font-size: var(--pacey-size, 52px);
+  border-radius: 50%;
+  background-color: var(--pacey-bg);
+  transform-origin: 50% 100%;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-pacey-drag] .pacey {
+    cursor: grab;
+  }
+  [data-pacey-drag] .pacey[data-dragging="true"] {
+    cursor: grabbing;
+    touch-action: none;
+  }
+}
+
+.pacey[data-flying="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* --- Mascot Pill Eyes --- */
+@keyframes pacey-blink {
+  0%, 92%, 100% {
+    scale: 1 1;
+  }
+  96% {
+    scale: 1 0.06;
+  }
+}
+
+.pacey > i {
+  position: absolute;
+  display: block;
+  width: 0.13em;
+  height: 0.30em;
+  top: 0.24em;
+  left: 0.31em;
+  border-radius: 1em;
+  background-color: var(--pacey-eye);
+  transform-origin: 50% 50%;
+  translate: calc(var(--pacey-look-x, 0) * 0.12em) calc(var(--pacey-look-y, 0) * 0.10em);
+  transition:
+    translate 0.12s cubic-bezier(0.2, 0.7, 0.2, 1),
+    width 0.16s ease,
+    height 0.16s ease,
+    top 0.16s ease,
+    left 0.16s ease,
+    border-radius 0.16s ease,
+    rotate 0.16s ease;
+  animation: pacey-blink 5.4s infinite;
+  pointer-events: none;
+}
+
+.pacey > i + i {
+  left: 0.56em;
+}
+
+/* --- Preset Directional Gazes --- */
+.pacey[data-mood="left"] {
+  --pacey-look-x: -1;
+  --pacey-look-y: -0.15;
+}
+.pacey[data-mood="right"] {
+  --pacey-look-x: 1;
+  --pacey-look-y: 0;
+}
+.pacey[data-mood="down"] {
+  --pacey-look-x: -0.6;
+  --pacey-look-y: 0.85;
+}
+.pacey[data-mood="think"] {
+  --pacey-look-x: 0.7;
+  --pacey-look-y: -0.9;
+}
+.pacey[data-mood="upleft"] {
+  --pacey-look-x: -0.8;
+  --pacey-look-y: -0.6;
+}
+
+/* --- Emotional Moods --- */
+.pacey[data-mood="wow"] > i {
+  width: 0.15em;
+  height: 0.42em;
+  top: 0.17em;
+  left: 0.30em;
+}
+.pacey[data-mood="wow"] > i + i {
+  left: 0.55em;
+}
+
+.pacey[data-mood="shy"] {
+  --pacey-look-x: -0.45;
+  --pacey-look-y: 0.95;
+}
+.pacey[data-mood="shy"] > i {
+  height: 0.20em;
+  top: 0.30em;
+}
+
+.pacey[data-mood="huh"] > i + i {
+  height: 0.17em;
+  top: 0.31em;
+}
+
+.pacey[data-mood="hmm"] > i {
+  width: 0.17em;
+  height: 0.09em;
+  top: 0.34em;
+  animation: none;
+}
+
+.pacey[data-mood="blink"] > i {
+  height: 0.045em;
+  top: 0.37em;
+  animation: none;
+}
+
+.pacey[data-mood="wink"] > i + i {
+  height: 0.045em;
+  top: 0.37em;
+  animation: none;
+}
+
+.pacey[data-mood="happy"] > i {
+  width: 0.18em;
+  height: 0.11em;
+  top: 0.32em;
+  left: 0.285em;
+  background: transparent;
+  border: 0.055em solid var(--pacey-eye);
+  border-bottom: 0;
+  border-radius: 1em 1em 0 0;
+  animation: none;
+}
+.pacey[data-mood="happy"] > i + i {
+  left: 0.535em;
+}
+
+.pacey[data-mood="sleepy"] > i {
+  height: 0.15em;
+  top: 0.38em;
+  border-radius: 0 0 1em 1em;
+  animation: none;
+}
+
+@keyframes pacey-doze {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0.06em) scale(0.75);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0.18em, -0.34em) scale(1.08);
+  }
+}
+
+.pacey[data-mood="asleep"] > i {
+  width: 0.17em;
+  height: 0.10em;
+  top: 0.40em;
+  left: 0.29em;
+  background: transparent;
+  border: 0.05em solid var(--pacey-eye);
+  border-top: 0;
+  border-radius: 0 0 1em 1em;
+  translate: 0 0;
+  animation: none;
+}
+.pacey[data-mood="asleep"] > i + i {
+  left: 0.54em;
+}
+
+.pacey[data-mood="asleep"]::before,
+.pacey[data-mood="asleep"]::after {
+  content: "z";
+  position: absolute;
+  right: -0.10em;
+  top: -0.06em;
+  font-family: var(--font-display);
+  font-size: 0.26em;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--fg);
+  pointer-events: none;
+  animation: pacey-doze 2.6s linear infinite;
+}
+
+.pacey[data-mood="asleep"]::after {
+  font-size: 0.18em;
+  right: -0.02em;
+  top: 0.02em;
+  animation-delay: -1.3s;
+}
+
+.pacey[data-mood="sad"] {
+  --pacey-look-y: 0.5;
+}
+.pacey[data-mood="sad"] > i {
+  height: 0.24em;
+  top: 0.28em;
+  rotate: 16deg;
+}
+.pacey[data-mood="sad"] > i + i {
+  rotate: -16deg;
+}
+
+.pacey[data-mood="worried"] {
+  --pacey-look-y: -0.3;
+}
+.pacey[data-mood="worried"] > i {
+  rotate: 11deg;
+}
+.pacey[data-mood="worried"] > i + i {
+  rotate: -11deg;
+}
+
+@keyframes pacey-jitter {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-0.022em); }
+  75% { transform: translateX(0.022em); }
+}
+
+.pacey[data-mood="anxious"] {
+  animation: pacey-jitter 0.16s linear infinite;
+}
+.pacey[data-mood="anxious"] > i {
+  height: 0.15em;
+  top: 0.31em;
+  animation: none;
+}
+
+@keyframes pacey-sweep {
+  0%, 100% { translate: -0.13em 0; }
+  50% { translate: 0.13em 0; }
+}
+
+.pacey[data-mood="scan"] > i {
+  animation: pacey-sweep 1.6s ease-in-out infinite;
+}
+
+.pacey[data-mood="away"] > i {
+  display: none;
+}
+
+/* --- Squash, Stretch & Celebration Moves --- */
+@keyframes pacey-land {
+  0% {
+    scale: 1.14 0.85;
+  }
+  55% {
+    scale: 0.96 1.05;
+  }
+  100% {
+    scale: 1 1;
+  }
+}
+
+@keyframes pacey-hop {
+  0% {
+    translate: 0 0;
+    scale: 1.08 0.92;
+  }
+  18% {
+    translate: 0 -0.38em;
+    scale: 0.95 1.06;
+  }
+  34% {
+    translate: 0 0;
+    scale: 1.09 0.91;
+  }
+  52% {
+    translate: 0 -0.26em;
+    scale: 0.97 1.04;
+  }
+  68% {
+    translate: 0 0;
+    scale: 1.05 0.95;
+  }
+  84% {
+    translate: 0 -0.12em;
+    scale: 0.99 1.02;
+  }
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+}
+
+@keyframes pacey-nod {
+  0%, 100% { translate: 0 0; scale: 1 1; }
+  40% { translate: 0 0.06em; scale: 1.05 0.95; }
+  75% { translate: 0 -0.08em; scale: 0.98 1.02; }
+}
+
+.pacey[data-move="land"] {
+  animation: pacey-land 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pacey[data-move="hop"] {
+  animation: pacey-hop 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pacey[data-move="nod"] {
+  animation: pacey-nod 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* --- Fixed Parabolic Flight Overlay --- */
+.pacey-flight {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 45;
+  pointer-events: none;
+  will-change: transform, font-size;
+}
+
+.pacey-flight .pacey {
+  pointer-events: none;
+  display: block;
+}
+
+@media (max-width: 767px) {
+  [data-pacey-dock="perch"] {
+    right: 12px;
+    top: calc(var(--pacey-size, 30px) * -0.34);
+  }
+}

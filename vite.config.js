@@ -23,5 +23,7 @@ export default defineConfig({
       await writeFile('dist/sw.js',compiled);
     }
   }],
+  server:{host:'0.0.0.0',allowedHosts:true},
+  preview:{host:'0.0.0.0',allowedHosts:true},
   build:{outDir:'dist',emptyOutDir:true},
 });

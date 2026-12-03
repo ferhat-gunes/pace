@@ -2,6 +2,7 @@ import React from 'react';
 import { CalendarDays, ListChecks, ChartNoAxesColumnIncreasing, Settings, LogIn } from 'lucide-react';
 import * as api from '../../lib/api';
 import { Button } from '../ui/index.js';
+import PaceLogo from '../Common/PaceLogo.jsx';
 
 export default function Sidebar({ currentView = 'today', setView, syncState = 'Bağlantı hazır', user = null, onOpenAuth }) {
   const items = [
@@ -25,7 +26,7 @@ export default function Sidebar({ currentView = 'today', setView, syncState = 'B
         onClick={(e) => { e.preventDefault(); setView?.('today'); }}
         aria-label="PACE ana sayfa"
       >
-        <span>PACE</span>
+        <PaceLogo live />
       </a>
 
       <p className="sidebar-caption mono">her gün, net bir düzenle</p>

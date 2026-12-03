@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { THEME_STORAGE_KEY, normalizeThemePreference, readThemePreference } from './theme-state.js';
+import { THEME_STORAGE_KEY, normalizeThemePreference, resolveThemeMode } from './theme-state.js';
+import '../styles/bricolage-fonts.css';
 import '../styles/scrapbook-fonts.css';
 import '../styles/tokens.css';
 import '../styles/base.css';
@@ -11,12 +12,22 @@ const ThemeContext = createContext(null);
 
 const EXPLICIT_THEMES = ['light', 'dark', 'playful', 'playful-dark'];
 
+const getSystemDark = () => {
+  try {
+    return Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  } catch {
+    return false;
+  }
+};
+
 const browserPreference = () => {
   try {
-    const stored = readThemePreference(window.localStorage);
-    return EXPLICIT_THEMES.includes(stored) ? stored : 'dark';
+    const raw = window.localStorage?.getItem(THEME_STORAGE_KEY);
+    if (!raw) return 'light';
+    if (raw === 'system') return 'system';
+    return EXPLICIT_THEMES.includes(raw) ? raw : 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 };
 
@@ -28,17 +39,17 @@ export function useTheme() {
 
 export default function ThemeProvider({ children }) {
   const [preference, setPreferenceState] = useState(browserPreference);
-  const mode = EXPLICIT_THEMES.includes(preference) ? preference : 'dark';
+  const [systemDark, setSystemDark] = useState(getSystemDark);
+  const mode = resolveThemeMode(preference, systemDark);
 
   const setPreference = useCallback((value) => {
     const next = normalizeThemePreference(value);
-    const resolved = EXPLICIT_THEMES.includes(next) ? next : 'dark';
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, resolved);
+      localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
       /* Storage unavailable; keep in-memory preference. */
     }
-    setPreferenceState(resolved);
+    setPreferenceState(next);
   }, []);
 
   useEffect(() => {
@@ -48,7 +59,18 @@ export default function ThemeProvider({ children }) {
       }
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+
+    let mql = null;
+    const onMedia = (e) => setSystemDark(Boolean(e.matches));
+    try {
+      mql = window.matchMedia?.('(prefers-color-scheme: dark)');
+      mql?.addEventListener?.('change', onMedia);
+    } catch {}
+
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      mql?.removeEventListener?.('change', onMedia);
+    };
   }, []);
 
   useEffect(() => {
@@ -57,12 +79,12 @@ export default function ThemeProvider({ children }) {
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       const colors = {
-        dark: '#0E0E0E',
-        light: '#F2F0EA',
+        light: '#FFFFFF',
+        dark: '#111111',
         playful: '#FFF4D6',
         'playful-dark': '#1C1917',
       };
-      metaTheme.setAttribute('content', colors[mode] || '#0E0E0E');
+      metaTheme.setAttribute('content', colors[mode] || '#FFFFFF');
     }
   }, [mode]);
 

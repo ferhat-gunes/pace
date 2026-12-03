@@ -15,8 +15,9 @@ export function Toast({ message, tone = 'neutral', onClose }) {
         justifyContent: 'space-between',
         gap: 'var(--space-3)',
         padding: 'var(--space-3) var(--space-4)',
+        borderRadius: 'var(--radius-card, 20px)',
         backgroundColor: 'var(--surface-2)',
-        border: `1px solid ${borderColor}`,
+        border: `var(--border-hairline) solid ${borderColor}`,
         color: 'var(--fg)',
       }}
     >
@@ -39,11 +40,12 @@ export function InlineFeedback({ message, children, action, tone = 'neutral', ro
         display: 'flex',
         flexDirection: 'column',
         gap: 'var(--space-2)',
-        padding: 'var(--space-2) var(--space-3)',
-        border: `1px solid ${isDanger ? 'var(--danger)' : 'var(--border)'}`,
+        padding: 'var(--space-3) var(--space-4)',
+        borderRadius: 'var(--radius-card, 20px)',
+        border: `var(--border-hairline) solid ${isDanger ? 'var(--danger)' : 'var(--border)'}`,
         backgroundColor: 'var(--surface-1)',
         color,
-        fontSize: '12px',
+        fontSize: '13px',
       }}
     >
       {content ? <div className="mono">{content}</div> : null}
@@ -87,6 +89,7 @@ export function Modal({ open, title, description, onClose, closeDisabled = false
       }}
     >
       <div
+        className="modal-panel"
         style={{
           width: '100%',
           maxWidth: '480px',
@@ -94,23 +97,29 @@ export function Modal({ open, title, description, onClose, closeDisabled = false
           display: 'flex',
           flexDirection: 'column',
           backgroundColor: 'var(--bg)',
-          border: '1px solid var(--border-strong)',
+          border: 'var(--border-hairline) solid var(--border-strong)',
+          borderRadius: 'var(--radius-room, 28px)',
+          boxShadow: 'var(--shadow-float)',
+          overflow: 'hidden',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 'var(--space-3)', padding: 'var(--space-3) var(--space-4)', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-          <div style={{ minWidth: 0 }}>
-            <h2 style={{ fontSize: '16px', margin: 0 }}>{title}</h2>
-            {description ? (
-              <p style={{ fontSize: '13px', color: 'var(--fg-muted)', marginTop: 'var(--space-1)', marginBottom: 0 }}>
-                {description}
-              </p>
-            ) : null}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', padding: 'var(--space-3) var(--space-4)', borderBottom: 'var(--border-hairline) solid var(--border)', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0 }}>
+            <span data-pacey-dock="seat" style={{ '--pacey-size': '36px' }} />
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ fontSize: '17px', fontWeight: 800, margin: 0 }}>{title}</h2>
+              {description ? (
+                <p style={{ fontSize: '13px', color: 'var(--fg-muted)', marginTop: 'var(--space-1)', marginBottom: 0 }}>
+                  {description}
+                </p>
+              ) : null}
+            </div>
           </div>
           {onClose ? <IconButton icon={X} label={closeLabel} disabled={closeDisabled} onClick={onClose} /> : null}
         </div>
         <div style={{ padding: 'var(--space-4)', overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}>{children}</div>
         {footer ? (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)', padding: 'var(--space-3) var(--space-4)', borderTop: '1px solid var(--border)', flexShrink: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)', padding: 'var(--space-3) var(--space-4)', borderTop: 'var(--border-hairline) solid var(--border)', flexShrink: 0 }}>
             {footer}
           </div>
         ) : null}
@@ -148,10 +157,11 @@ export function LoadingState({ label = 'YÜKLENİYOR...' }) {
 
 export function EmptyState({ title, description, action }) {
   return (
-    <div style={{ padding: 'var(--space-8) var(--space-4)', border: '1px solid var(--border)', backgroundColor: 'var(--surface-1)', textAlign: 'center' }}>
-      <h3 style={{ fontSize: '16px' }}>{title}</h3>
-      {description ? <p style={{ fontSize: '13px', color: 'var(--fg-muted)', marginTop: 'var(--space-2)' }}>{description}</p> : null}
-      {action ? <div style={{ marginTop: 'var(--space-4)' }}>{action}</div> : null}
+    <div className="db-empty-state hf-room" style={{ padding: 'var(--space-8) var(--space-4)', border: 'var(--border-hairline) solid var(--border)', backgroundColor: 'var(--surface-1)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <span data-pacey-dock="seat" data-pacey-drag="" style={{ '--pacey-size': '56px', marginBottom: 'var(--space-3)' }} />
+      <h3 style={{ fontSize: '18px', fontWeight: 800 }}>{title}</h3>
+      {description ? <p style={{ fontSize: '14px', color: 'var(--fg-muted)', marginTop: 'var(--space-2)', maxWidth: '34em' }}>{description}</p> : null}
+      {action ? <div data-pacey-cheer="hop" style={{ marginTop: 'var(--space-4)' }}>{action}</div> : null}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { useDialogAccessibility } from './state/useDialogAccessibility.js';
 import UpdateBanner from './components/Navigation/UpdateBanner.jsx';
 import PwaInstallBanner from './components/Navigation/PwaInstallBanner.jsx';
 import { InlineFeedback, Button, LoadingState, ErrorState } from './components/ui/index.js';
+import PaceMascot, { emitPaceyReaction } from './components/Mascot/PaceMascot.jsx';
 
 // Code splitting for secondary routes
 const ProgressView = lazy(() => import('./components/ProgressView.jsx'));
@@ -107,7 +108,10 @@ export default function App() {
   useEffect(()=>{
     const today=localDateIso();
     const planned=habits.filter(h=>isPlannedOn(h,today,confirmed,weekStart));
-    if(planned.length && planned.every(h=>stateFor(h,today,confirmed,weekStart).status==='done'))gamification.awardAllDoneBonus(today);
+    if(planned.length && planned.every(h=>stateFor(h,today,confirmed,weekStart).status==='done')){
+      gamification.awardAllDoneBonus(today);
+      emitPaceyReaction({ mood: 'happy', move: 'hop', duration: 1500 });
+    }
   },[habits,confirmedCheckins,weekStart,gamification.awardAllDoneBonus]);
 
   // Check URL query parameters for deep linking (e.g. ?join= or ?invite=)
@@ -471,6 +475,7 @@ export default function App() {
       </div>
 
       <MobileNav currentView={currentView} activeParentView={formReturnView} setView={setView} />
+      <PaceMascot currentView={currentView} />
 
       <Suspense fallback={null}>
         {isAuthModalOpen && (

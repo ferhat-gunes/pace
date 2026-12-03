@@ -1,32 +1,66 @@
-/* Disciplined Brutalism Design Tokens — PACE */
+/* ==========================================================================
+   PACE Design System Tokens — Bricolage Grotesque & HeyFonty Aesthetic
+   ========================================================================== */
+
 :root,
-[data-theme="dark"] {
-  color-scheme: dark;
+[data-theme="light"] {
+  color-scheme: light;
 
-  /* Core Palette */
-  --bg: #0E0E0E;
-  --fg: #F2F0EA;
-  --fg-muted: #9A9891;
-  --surface-1: #171717;
-  --surface-2: #202020;
-  --border: #373737;
-  --border-strong: #52524E;
+  /* Core Paper & Ink Palette */
+  --bg: #FFFFFF;
+  --fg: #111111;
+  --fg-muted: #545454;
+  --surface-1: #F4F4F4;
+  --surface-2: #E8E8E8;
+  --border: #DCDCDC;
+  --border-strong: #111111;
 
-  /* Acid Green Signal — ONLY for streak number, done status, primary action, current user highlight */
-  --signal: #C8FF2E;
-  --signal-fg: #0E0E0E;
-  --signal-hover: #D4FF57;
-  --signal-text: #C8FF2E;
+  /* Brand & Selection Signal (HeyFonty Butter & Mint Ink) */
+  --signal: #FFE680;
+  --signal-fg: #111111;
+  --signal-hover: #F2D76D;
+  --signal-text: #01563B;
 
-  /* Semantic Status */
-  --danger: #FF4D4D;
-  --danger-fg: #0E0E0E;
-  --warning: #F5B700;
+  /* Primary Pill CTA (Crisp Ink) */
+  --cta-bg: #111111;
+  --cta-fg: #FFFFFF;
+  --cta-hover: #292929;
 
-  /* Shape & Borders */
-  --radius: 0px;
-  --border-hairline: 1px;
+  /* HeyFonty Emotional Room Accents */
+  --hf-butter: #FFE680;
+  --hf-butter-soft: #FFF4BF;
+  --hf-butter-border: #E5CA5C;
+  --hf-mint: #7FE3B8;
+  --hf-mint-soft: #DCFAEB;
+  --hf-mint-border: #68CFA2;
+  --hf-mint-ink: #01563B;
+  --hf-lilac: #B9A7FF;
+  --hf-lilac-soft: #F2F0FF;
+  --hf-lilac-border: #C9BCFF;
+  --hf-lilac-ink: #3E2478;
+  --hf-sky: #8CCBFF;
+  --hf-sky-soft: #E7F4FF;
+  --hf-sky-border: #9FD2FC;
+  --hf-sky-ink: #004C79;
+  --hf-coral: #FF8B6B;
+  --hf-coral-soft: #FFEDE8;
+  --hf-coral-ink: #802203;
+
+  /* Semantic Status (WCAG AA compliant) */
+  --danger: #C2250A;
+  --danger-fg: #FFFFFF;
+  --warning: #9E6700;
+
+  /* Shape, Borders & Elevation */
+  --radius-pill: 999px;
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-card: 20px;
+  --radius-room: 28px;
+  --border-hairline: 1.5px;
   --border-major: 2px;
+  --shadow-pop: 0 8px 24px -8px rgba(17, 17, 17, 0.2);
+  --shadow-float: 0 30px 70px -30px rgba(17, 17, 17, 0.38);
 
   /* 4px Spacing Scale */
   --space-1: 4px;
@@ -40,15 +74,16 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Typography */
-  --font-sans: 'Inter Tight', 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --font-display: 'Space Grotesk', 'Inter Tight', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Typography — Bricolage Grotesque Everywhere */
+  --font-sans: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Bricolage Grotesque', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Motion — 100-150ms sharp easing, no bounce */
-  --ease-sharp: cubic-bezier(0.2, 0, 0, 1);
-  --duration-fast: 100ms;
-  --duration-base: 150ms;
+  /* Motion */
+  --ease-sharp: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-fast: 150ms;
+  --duration-base: 240ms;
 
   /* Z-index layers */
   --z-base: 1;
@@ -58,34 +93,60 @@
   --z-toast: 60;
 }
 
-[data-theme="light"] {
-  color-scheme: light;
+[data-theme="dark"] {
+  color-scheme: dark;
 
-  --bg: #F2F0EA;
-  --fg: #0E0E0E;
-  --fg-muted: #5A5852;
-  --surface-1: #E6E4DD;
-  --surface-2: #DCD9D0;
-  --border: #C2BFB6;
-  --border-strong: #8E8B82;
+  --bg: #111111;
+  --fg: #F5F5F5;
+  --fg-muted: #A8A8A8;
+  --surface-1: #1B1B1B;
+  --surface-2: #252525;
+  --border: #343434;
+  --border-strong: #F5F5F5;
 
-  --signal: #C8FF2E;
-  --signal-fg: #0E0E0E;
-  --signal-hover: #B8F01A;
-  --signal-text: #3A5200;
+  --signal: #FFE680;
+  --signal-fg: #111111;
+  --signal-hover: #F2D76D;
+  --signal-text: #7FE3B8;
 
-  --danger: #B91C1C;
-  --danger-fg: #F2F0EA;
-  --warning: #B88600;
+  --cta-bg: #FFE680;
+  --cta-fg: #111111;
+  --cta-hover: #F2D76D;
+
+  --hf-butter: #FFE680;
+  --hf-butter-soft: #211D0E;
+  --hf-butter-border: #4A401B;
+  --hf-mint: #7FE3B8;
+  --hf-mint-soft: #12241C;
+  --hf-mint-border: #265944;
+  --hf-mint-ink: #7FE3B8;
+  --hf-lilac: #B9A7FF;
+  --hf-lilac-soft: #1B1728;
+  --hf-lilac-border: #3D335E;
+  --hf-lilac-ink: #CBBFFF;
+  --hf-sky: #8CCBFF;
+  --hf-sky-soft: #111E28;
+  --hf-sky-border: #284963;
+  --hf-sky-ink: #8CCBFF;
+  --hf-coral: #FF8B6B;
+  --hf-coral-soft: #281611;
+  --hf-coral-ink: #FFA58C;
+
+  --danger: #FF8B6B;
+  --danger-fg: #111111;
+  --warning: #FFE680;
+
+  --shadow-pop: 0 10px 28px -8px rgba(0, 0, 0, 0.55);
+  --shadow-float: 0 30px 70px -24px rgba(0, 0, 0, 0.72);
 }
 
-/* Playful Premium Theme — Warm Cream & Coral/Mint/Sunflower/Lavender */
+/* Playful Premium Theme — Warm Cream & Tactile Accents with Bricolage Grotesque */
 [data-theme="playful"] {
   color-scheme: light;
 
   --bg: #FFF4D6;
   --fg: #29221E;
-  --fg-muted: #6A5D53;
+  --fg-muted: #5C4F46;
   --surface-1: #FFFDF7;
   --surface-2: #FBECC8;
   --border: #DFCFA8;
@@ -94,16 +155,21 @@
   --signal: #FF9470;
   --signal-fg: #29221E;
   --signal-hover: #FF8157;
-  --signal-text: #B83B14;
+  --signal-text: #9E2F0D;
+  --cta-bg: #FF9470;
+  --cta-fg: #29221E;
+  --cta-hover: #FF8157;
 
-  --danger: #E5484D;
+  --danger: #C93237;
   --danger-fg: #FFFDF7;
-  --warning: #E5A000;
+  --warning: #B57B00;
 
-  --font-sans: 'Rubik', 'Inter Tight', system-ui, -apple-system, sans-serif;
-  --font-display: 'Rubik', 'Space Grotesk', system-ui, sans-serif;
+  --font-sans: 'Bricolage Grotesque', 'Rubik', system-ui, -apple-system, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Rubik', system-ui, sans-serif;
 
   --radius: 18px;
+  --radius-card: 20px;
+  --radius-room: 28px;
   --border-hairline: 2px;
   --border-major: 2.5px;
   --ease-sharp: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -126,15 +192,20 @@
   --signal-fg: #1B1715;
   --signal-hover: #FFA98C;
   --signal-text: #FFA485;
+  --cta-bg: #FF9470;
+  --cta-fg: #1B1715;
+  --cta-hover: #FFA98C;
 
   --danger: #FF6B6B;
   --danger-fg: #1B1715;
   --warning: #FFD457;
 
-  --font-sans: 'Rubik', 'Inter Tight', system-ui, -apple-system, sans-serif;
-  --font-display: 'Rubik', 'Space Grotesk', system-ui, sans-serif;
+  --font-sans: 'Bricolage Grotesque', 'Rubik', system-ui, -apple-system, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Rubik', system-ui, sans-serif;
 
   --radius: 18px;
+  --radius-card: 20px;
+  --radius-room: 28px;
   --border-hairline: 2px;
   --border-major: 2.5px;
   --ease-sharp: cubic-bezier(0.34, 1.56, 0.64, 1);

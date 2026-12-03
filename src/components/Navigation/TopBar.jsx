@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RefreshCw, AlertTriangle, Bell } from 'lucide-react';
 import * as api from '../../lib/api.js';
 import { ActivityItem, Button, Modal } from '../ui/index.js';
+import PaceLogo from '../Common/PaceLogo.jsx';
 
 export default function TopBar({
   setView,
@@ -33,7 +34,7 @@ export default function TopBar({
         aria-label="PACE ana sayfa"
         onClick={() => setView?.('today')}
       >
-        <span>PACE</span>
+        <PaceLogo live />
       </button>
 
       <div className="topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>

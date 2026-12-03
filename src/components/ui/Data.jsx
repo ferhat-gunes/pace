@@ -27,20 +27,25 @@ export function StreakBadge({ count = 0, label = 'SERİ' }) {
 export function StatBlock({ label, value, highlight = false }) {
   return (
     <div
+      data-pacey-host=""
+      className="db-stat-block"
       style={{
-        padding: 'var(--space-3)',
-        border: '1px solid var(--border)',
+        padding: 'var(--space-4)',
+        border: 'var(--border-hairline) solid var(--border)',
         backgroundColor: 'var(--surface-1)',
+        borderRadius: 'var(--radius-card, 20px)',
       }}
     >
-      <div className="mono" style={{ fontSize: '11px', color: 'var(--fg-muted)', textTransform: 'uppercase' }}>
+      <span data-pacey-dock="perch" style={{ '--pacey-size': '32px' }} />
+      <div className="mono" style={{ fontSize: '11px', color: 'var(--fg-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
         {label}
       </div>
       <div
         className="mono"
         style={{
-          fontSize: '24px',
-          fontWeight: 700,
+          fontSize: '28px',
+          fontWeight: 800,
+          letterSpacing: '-0.03em',
           marginTop: 'var(--space-1)',
           color: highlight ? 'var(--signal-text)' : 'var(--fg)',
         }}

@@ -169,14 +169,17 @@ export default function ProgressView({ habits = [], checkins = [], weekStart = 1
           {quantityItems.map((item) => (
             <section
               key={item.id}
+              data-pacey-host=""
               aria-labelledby={`summary-${item.id}`}
               style={{
-                border: '1px solid var(--border)',
+                border: 'var(--border-hairline) solid var(--border)',
                 background: 'var(--surface-1)',
+                borderRadius: 'var(--radius-card, 20px)',
                 padding: 'var(--space-4)',
               }}
             >
-              <h2 id={`summary-${item.id}`} style={{ margin: '0 0 var(--space-3)', fontSize: '16px' }}>
+              <span data-pacey-dock="perch" style={{ '--pacey-size': '32px' }} />
+              <h2 id={`summary-${item.id}`} style={{ margin: '0 0 var(--space-3)', fontSize: '16px', fontWeight: 800 }}>
                 {item.name}
               </h2>
               {item.groups.length > 1 && (

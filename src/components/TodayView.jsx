@@ -7,6 +7,7 @@ import { parseEntryAmount } from '../lib/numeric-entry.js';
 import DailyEngagement from './DailyEngagement.jsx';
 import { Button, IconButton, StatusMarker, ProgressBar, InlineFeedback, EmptyState, LoadingState } from './ui/index.js';
 import { triggerHaptic, triggerPlayfulSparkBurst } from '../lib/celebration.js';
+import { emitPaceyReaction } from './Mascot/PaceMascot.jsx';
 
 const OnboardingStarter = lazy(() => import('./OnboardingStarter.jsx'));
 
@@ -96,6 +97,7 @@ export default function TodayView({
     setEditingHabitId(id);
     setEditValue(String(value).replace('.', ','));
     setEditError('');
+    emitPaceyReaction({ mood: 'scan', duration: 2400 });
   };
 
   const closeEdit = (id) => {
@@ -109,9 +111,11 @@ export default function TodayView({
       const amount = parseEntryAmount(editValue);
       logCheckin?.(id, amount);
       closeEdit(id);
+      emitPaceyReaction({ mood: 'happy', move: 'nod', duration: 850 });
       setAnnouncement(`Miktar ${formatNumber(amount)} olarak güncellendi; kayıt durumu satırda gösteriliyor.`);
     } catch (err) {
       setEditError(err.message);
+      emitPaceyReaction({ mood: 'worried', duration: 900 });
     }
   };
 
@@ -122,8 +126,15 @@ export default function TodayView({
       if (currentVal < targetGoal && nextVal >= targetGoal) {
         triggerHaptic('success');
         triggerPlayfulSparkBurst(targetEl);
+        emitPaceyReaction({
+          mood: 'happy',
+          move: 'hop',
+          hostEl: targetEl?.closest?.('[data-pacey-host]'),
+          duration: 1200,
+        });
       } else {
         triggerHaptic('light');
+        emitPaceyReaction({ mood: 'wow', move: 'nod', duration: 480 });
       }
     }
     setAnnouncement(`${h.name}: miktar güncellendi.`);
@@ -149,37 +160,48 @@ export default function TodayView({
         {announcement}
       </div>
 
-      <div className="today-heading-wrap" style={{ marginBottom: 'var(--space-4)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-3)' }}>
-          <div>
-            <h1 id="page-title" style={{ margin: 0 }}>
-              <span id="selected-date-label">{dateHeading}</span>
-            </h1>
-            <span id="today-completion" className="completion-summary mono" aria-live="polite" style={{ display: 'inline-block', marginTop: 'var(--space-1)' }}>
-              {completionStats.total
-                ? `${completionStats.completed} / ${completionStats.total} hedef tamamlandı (%${completionStats.percentage})`
-                : 'Bu tarih için planlanan alışkanlık yok'}
-            </span>
+      <div className="hf-room hf-room--butter today-hero-room" style={{ marginBottom: 'var(--space-4)' }}>
+        <div className="today-heading-wrap" style={{ marginBottom: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+            <div style={{ minWidth: 0, flex: '1 1 140px' }}>
+              <h1 id="page-title" style={{ margin: 0 }}>
+                <span id="selected-date-label">{dateHeading}</span>
+              </h1>
+              <span id="today-completion" className="completion-summary mono" aria-live="polite" style={{ display: 'inline-block', marginTop: 'var(--space-1)' }}>
+                {completionStats.total
+                  ? `${completionStats.completed} / ${completionStats.total} hedef tamamlandı (%${completionStats.percentage})`
+                  : 'Bu tarih için planlanan alışkanlık yok'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              {selectedDate !== todayIso && (
+                <Button variant="secondary" size="sm" onClick={() => setSelectedDate?.(todayIso)}>
+                  <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Bugün</span>
+                </Button>
+              )}
+              <IconButton label="Önceki hafta" onClick={() => setSelectedDate?.(addDays(selectedDate, -7))}>
+                <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+              </IconButton>
+              <IconButton label="Sonraki hafta" onClick={() => setSelectedDate?.(addDays(selectedDate, 7))}>
+                <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+              </IconButton>
+              <span
+                data-pacey-dock="seat"
+                data-pacey-drag=""
+                data-pacey-mood={isAllDone ? 'happy' : undefined}
+                style={{ '--pacey-size': '52px', marginLeft: '2px' }}
+              />
+            </div>
           </div>
-          {selectedDate !== todayIso && (
-            <Button variant="tertiary" size="sm" onClick={() => setSelectedDate?.(todayIso)}>
-              <RotateCcw size={14} strokeWidth={1.5} aria-hidden="true" />
-              <span>Bugün</span>
-            </Button>
-          )}
         </div>
-      </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)', marginBottom: 'var(--space-4)' }}>
-        <IconButton label="Önceki hafta" onClick={() => setSelectedDate?.(addDays(selectedDate, -7))}>
-          <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" />
-        </IconButton>
         <div
           className="week-strip"
           id="week-strip"
           role="group"
           aria-label="Kayıt gününü seç"
-          style={{ flex: 1, marginBottom: 0 }}
+          style={{ marginBottom: 0 }}
         >
           {days.map((day, index) => {
             const hasCheckin = normalized.some((c) => !c.deleted && c.habit_date === day);
@@ -202,16 +224,14 @@ export default function TodayView({
                 {hasCheckin && (
                   <span
                     aria-hidden="true"
-                    style={{ width: 6, height: 6, marginTop: 3, background: 'currentColor' }}
+                    className="week-day-dot"
+                    style={{ width: 6, height: 6, marginTop: 3, borderRadius: '999px', background: 'currentColor' }}
                   />
                 )}
               </button>
             );
           })}
         </div>
-        <IconButton label="Sonraki hafta" onClick={() => setSelectedDate?.(addDays(selectedDate, 7))}>
-          <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
-        </IconButton>
       </div>
 
       {showFilterToggle && (
@@ -296,6 +316,7 @@ export default function TodayView({
             return (
               <article
                 key={h.id}
+                data-pacey-host=""
                 className={`habit-row ${h.tracking === 'check' ? 'is-check' : 'is-quantity'} ${rowComplete ? 'is-complete' : ''}`}
                 aria-label={h.name}
                 style={{
@@ -306,6 +327,11 @@ export default function TodayView({
                   gap: 'var(--space-3)',
                 }}
               >
+                <span
+                  data-pacey-dock="perch"
+                  data-pacey-mood={rowComplete ? 'happy' : undefined}
+                  style={{ '--pacey-size': '34px' }}
+                />
                 <div className="habit-main" style={{ flex: '1 1 200px', minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
                     <StatusMarker status={rowComplete ? 'done' : 'missed'} size={12} />
@@ -395,12 +421,16 @@ export default function TodayView({
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: 4,
-                            fontSize: '11px',
+                            justifyContent: 'center',
+                            gap: 5,
+                            minHeight: '44px',
+                            minWidth: '44px',
+                            fontSize: '12px',
                             fontWeight: 700,
-                            padding: '2px 8px',
-                            border: '1px solid var(--border)',
-                            background: 'var(--surface-2)',
+                            padding: '0 12px',
+                            borderRadius: '999px',
+                            border: 'var(--border-hairline) solid var(--border)',
+                            background: 'var(--bg)',
                             color: doneCount === statuses.length ? 'var(--signal-text)' : 'var(--fg)',
                             cursor: 'pointer',
                           }}
@@ -425,6 +455,12 @@ export default function TodayView({
                         if (!isDone) {
                           triggerHaptic('success');
                           triggerPlayfulSparkBurst(e.currentTarget);
+                          emitPaceyReaction({
+                            mood: 'happy',
+                            move: 'hop',
+                            hostEl: e.currentTarget.closest('[data-pacey-host]'),
+                            duration: 1200,
+                          });
                         } else {
                           triggerHaptic('light');
                         }
@@ -441,6 +477,7 @@ export default function TodayView({
                             justifyContent: 'center',
                             width: 16,
                             height: 16,
+                            borderRadius: '999px',
                             backgroundColor: 'var(--signal-fg)',
                             color: 'var(--signal)',
                             flexShrink: 0,
@@ -558,6 +595,12 @@ export default function TodayView({
                               onClick={(e) => {
                                 triggerHaptic('success');
                                 triggerPlayfulSparkBurst(e.currentTarget);
+                                emitPaceyReaction({
+                                  mood: 'happy',
+                                  move: 'hop',
+                                  hostEl: e.currentTarget.closest('[data-pacey-host]'),
+                                  duration: 1200,
+                                });
                                 logCheckin?.(h.id, target);
                               }}
                             >
