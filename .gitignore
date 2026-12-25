@@ -9,4 +9,5 @@ node_modules/
 Thumbs.db
 
 dist/
+storybook-static/
 scratch/

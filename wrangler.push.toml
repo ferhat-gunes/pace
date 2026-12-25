@@ -1,5 +1,5 @@
 name = "pace-push-dispatcher"
-main = "workers/push-dispatcher.js"
+main = "workers/push-dispatcher.ts"
 compatibility_date = "2026-10-26"
 
 [triggers]

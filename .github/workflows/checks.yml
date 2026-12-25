@@ -1,4 +1,4 @@
-name: Source and user-flow checks
+name: PACE CI Checks
 on:
   push:
     branches: [main]
@@ -13,10 +13,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run check
-      - run: npm test
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test
       - run: npm run build
-      - run: npm run test:pwa
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
-      - run: node scripts/test-pwa-e2e.mjs

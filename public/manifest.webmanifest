@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "PACE — Sakin Alışkanlık Takibi",
+  "short_name": "PACE",
+  "description": "Sakin ve sürdürülebilir alışkanlık ve disiplin yönetimi.",
+  "lang": "tr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#eef3ef",
+  "theme_color": "#eef3ef",
+  "icons": [
+    {
+      "src": "/assets/icons/pace-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/pace-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/pace-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
