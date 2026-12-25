@@ -125,26 +125,32 @@ export function NumericStepper({
 }: NumericStepperProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(String(value));
+  const [bumpKey, setBumpKey] = useState(0);
 
   const presets =
     quickSteps ?? (step >= 100 ? [100, 250, 500] : step >= 5 ? [5, 15, 30] : [1, 2, 5]);
+
+  const emitChange = (next: number) => {
+    setBumpKey((k) => k + 1);
+    onChange(next);
+  };
 
   const commitDraft = () => {
     const normalized = draft.replace(',', '.').trim();
     const parsed = Number(normalized);
     if (Number.isFinite(parsed)) {
-      onChange(Math.max(min, Math.min(max, Number(parsed.toFixed(2)))));
+      emitChange(Math.max(min, Math.min(max, Number(parsed.toFixed(2)))));
     }
     setOpen(false);
   };
 
   return (
-    <div className="glass-surface inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-0.5">
+    <div className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-0.5">
       <IconButton
         label={`${label} azalt`}
         variant="ghost"
         disabled={value <= min}
-        onClick={() => onChange(Math.max(min, Number((value - step).toFixed(2))))}
+        onClick={() => emitChange(Math.max(min, Number((value - step).toFixed(2))))}
         className="h-9 w-9"
       >
         <Minus className="h-4 w-4" aria-hidden="true" />
@@ -161,9 +167,11 @@ export function NumericStepper({
           <button
             type="button"
             aria-label={`${label} değerini düzenle (${value}${unit ? ` ${unit}` : ''})`}
-            className="min-w-[46px] rounded-[var(--radius-sm)] px-1.5 py-1 text-center font-mono-num text-[14px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-card)] cursor-pointer"
+            className="min-w-[46px] rounded-[var(--radius-sm)] px-1.5 py-1 text-center font-mono-num text-[14px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-card)] cursor-pointer transition-colors"
           >
-            {value}
+            <span key={bumpKey} className={bumpKey > 0 ? 'stepper-bump' : undefined}>
+              {value}
+            </span>
             {unit ? (
               <span className="ml-0.5 text-[11px] font-normal text-[var(--text-secondary)]">
                 {unit}
@@ -177,7 +185,7 @@ export function NumericStepper({
             sideOffset={8}
             align="end"
             style={{ transformOrigin: 'var(--radix-popover-content-transform-origin)' }}
-            className="glass-surface z-50 w-[230px] rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 shadow-[var(--shadow-float)] outline-none"
+            className="glass-surface popover-content z-50 w-[230px] rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 shadow-[var(--shadow-float)] outline-none"
           >
             <div className="flex flex-col gap-2.5">
               <div className="flex flex-wrap gap-1.5">
@@ -186,7 +194,7 @@ export function NumericStepper({
                     key={inc}
                     type="button"
                     onClick={() => {
-                      onChange(Math.min(max, Number((value + inc).toFixed(2))));
+                      emitChange(Math.min(max, Number((value + inc).toFixed(2))));
                       setOpen(false);
                     }}
                     className="pressable rounded-[var(--radius-pill)] bg-[var(--accent-primary-soft)] px-2.5 py-1 font-mono-num text-[12px] font-semibold text-[var(--accent-primary)] cursor-pointer"
@@ -223,7 +231,7 @@ export function NumericStepper({
         label={`${label} artır`}
         variant="ghost"
         disabled={value >= max}
-        onClick={() => onChange(Math.min(max, Number((value + step).toFixed(2))))}
+        onClick={() => emitChange(Math.min(max, Number((value + step).toFixed(2))))}
         className="h-9 w-9"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />

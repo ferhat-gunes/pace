@@ -1,5 +1,4 @@
-import { m } from 'motion/react';
-import { type KeyboardEvent, useId } from 'react';
+import type { KeyboardEvent } from 'react';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -21,7 +20,10 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   fullWidth = false,
 }: SegmentedControlProps<T>) {
-  const groupId = useId();
+  const activeIndex = Math.max(
+    0,
+    options.findIndex((o) => o.value === value),
+  );
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
@@ -43,39 +45,45 @@ export function SegmentedControl<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className={`inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-1 ${
-        fullWidth ? 'w-full' : ''
+      className={`rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-1 ${
+        fullWidth ? 'block w-full' : 'inline-block'
       }`}
     >
-      {options.map((opt) => {
-        const active = opt.value === value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            tabIndex={active ? 0 : -1}
-            onClick={() => onChange(opt.value)}
-            className={`relative min-h-[36px] rounded-[calc(var(--radius-md)-4px)] px-3 text-[13px] font-semibold cursor-pointer transition-colors ${
-              fullWidth ? 'flex-1' : ''
-            } ${
-              active
-                ? 'text-[var(--text-primary)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            {active && (
-              <m.span
-                layoutId={`seg-${groupId}`}
-                transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                className="absolute inset-0 rounded-[calc(var(--radius-md)-4px)] bg-[var(--surface-elevated)] shadow-xs"
-              />
-            )}
-            <span className="relative z-10">{opt.label}</span>
-          </button>
-        );
-      })}
+      <div
+        className="relative grid"
+        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 rounded-[calc(var(--radius-md)-4px)] bg-[var(--surface-elevated)] shadow-xs"
+          style={{
+            width: `${100 / options.length}%`,
+            transform: `translateX(${activeIndex * 100}%)`,
+            transition: 'transform 240ms var(--ease-spring-soft)',
+            willChange: 'transform',
+          }}
+        />
+        {options.map((opt) => {
+          const active = opt.value === value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              onClick={() => onChange(opt.value)}
+              className={`relative z-10 min-h-[36px] truncate rounded-[calc(var(--radius-md)-4px)] px-1.5 text-[12px] font-semibold cursor-pointer transition-colors duration-150 sm:px-2.5 sm:text-[13px] ${
+                active
+                  ? 'text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -92,7 +100,7 @@ export function FilterChip({ label, selected, onClick }: FilterChipProps) {
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`pressable min-h-[36px] shrink-0 rounded-[var(--radius-pill)] border px-3.5 text-[13px] font-semibold cursor-pointer ${
+      className={`pressable min-h-[36px] shrink-0 rounded-[var(--radius-pill)] border px-3.5 text-[13px] font-semibold cursor-pointer active:scale-95 ${
         selected
           ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
           : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'

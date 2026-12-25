@@ -2,7 +2,6 @@ import { Button, EmptyState, SegmentedControl, SurfaceCard, TextInput } from '@/
 import { describeHabitRuleTr, habitStreak, localDateIso } from '@shared/domain';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, ListChecks, Plus, RotateCcw, Search, Users } from 'lucide-react';
-import { m } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useHabitStore } from './store';
@@ -104,67 +103,60 @@ export function HabitsPage() {
           }
         />
       ) : (
-        <div className="flex flex-col gap-3">
-          {filtered.map((habit, idx) => {
+        <div className="stagger-list flex flex-col gap-3">
+          {filtered.map((habit) => {
             const streak = habitStreak(habit, checkins, todayIso, weekStart);
             return (
-              <m.div
+              <SurfaceCard
                 key={habit.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.2,
-                  delay: Math.min(idx, 5) * 0.035,
-                  ease: [0.23, 1, 0.32, 1],
-                }}
+                padding="md"
+                className="group hover-lift flex items-center justify-between gap-3"
               >
-                <SurfaceCard
-                  padding="md"
-                  className="hover-lift flex items-center justify-between gap-3"
+                <Link
+                  to="/habits/$habitId"
+                  params={{ habitId: habit.id }}
+                  className="min-w-0 flex-1"
                 >
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
+                      {habit.name}
+                    </span>
+                    {habit.groupId && (
+                      <Users
+                        className="h-3.5 w-3.5 text-[var(--text-secondary)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
+                    {describeHabitRuleTr(habit)} ·{' '}
+                    <span className="font-mono-num">{streak.current} gün seri</span>
+                  </p>
+                </Link>
+
+                {tab === 'archived' ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleRestore(habit.id, habit.name)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Geri Yükle</span>
+                  </Button>
+                ) : (
                   <Link
                     to="/habits/$habitId"
                     params={{ habitId: habit.id }}
-                    className="min-w-0 flex-1"
+                    aria-label={`${habit.name} detayları`}
+                    className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[var(--radius-pill)] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
-                        {habit.name}
-                      </span>
-                      {habit.groupId && (
-                        <Users
-                          className="h-3.5 w-3.5 text-[var(--text-secondary)]"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-                      {describeHabitRuleTr(habit)} ·{' '}
-                      <span className="font-mono-num">{streak.current} gün seri</span>
-                    </p>
+                    <ChevronRight
+                      className="h-5 w-5 transition-transform duration-150 group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
                   </Link>
-
-                  {tab === 'archived' ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void handleRestore(habit.id, habit.name)}
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Geri Yükle</span>
-                    </Button>
-                  ) : (
-                    <Link
-                      to="/habits/$habitId"
-                      params={{ habitId: habit.id }}
-                      aria-label={`${habit.name} detayları`}
-                      className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[var(--radius-pill)] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"
-                    >
-                      <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                    </Link>
-                  )}
-                </SurfaceCard>
-              </m.div>
+                )}
+              </SurfaceCard>
             );
           })}
         </div>

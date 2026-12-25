@@ -24,7 +24,6 @@
     min-height: 100dvh;
     background-color: var(--bg-canvas);
     background-image: var(--ambient-glow);
-    background-attachment: fixed;
     color: var(--text-primary);
     margin: 0;
   }
@@ -45,23 +44,361 @@
 }
 
 .glass-surface {
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+@keyframes pace-tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pace-slide-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pace-slide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pace-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pace-check-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(0.86);
+  }
+  70% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pace-check-ripple {
+  from {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+@keyframes pace-ring-celebrate {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pace-flame-alive {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.1) rotate(-4deg);
+  }
+}
+
+@keyframes pace-stepper-bump {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pace-shimmer-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes pace-popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pace-popover-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes pace-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pace-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pace-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes pace-dialog-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+}
+
+@keyframes pace-line-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pace-area-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.tab-enter {
+  animation: pace-tab-enter 200ms var(--ease-out) both;
+}
+
+.tab-enter-right {
+  animation: pace-slide-from-right 200ms var(--ease-out) both;
+}
+
+.tab-enter-left {
+  animation: pace-slide-from-left 200ms var(--ease-out) both;
+}
+
+.stagger-list > * {
+  animation: pace-item-in 240ms var(--ease-out) both;
+}
+
+.stagger-list > :nth-child(1) {
+  animation-delay: 0ms;
+}
+.stagger-list > :nth-child(2) {
+  animation-delay: 32ms;
+}
+.stagger-list > :nth-child(3) {
+  animation-delay: 64ms;
+}
+.stagger-list > :nth-child(4) {
+  animation-delay: 96ms;
+}
+.stagger-list > :nth-child(5) {
+  animation-delay: 128ms;
+}
+.stagger-list > :nth-child(6) {
+  animation-delay: 160ms;
+}
+.stagger-list > :nth-child(n + 7) {
+  animation-delay: 192ms;
+}
+
+.check-pop {
+  animation: pace-check-pop 320ms var(--ease-spring);
+}
+
+.check-ripple {
+  animation: pace-check-ripple 440ms var(--ease-out) forwards;
+}
+
+.ring-celebrate {
+  animation: pace-ring-celebrate 420ms var(--ease-spring);
+}
+
+.flame-alive {
+  animation: pace-flame-alive 2.4s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.stepper-bump {
+  display: inline-block;
+  animation: pace-stepper-bump 200ms var(--ease-spring);
+}
+
+.skeleton-shimmer,
+.progress-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-shimmer::after,
+.progress-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: pace-shimmer-sweep 1.5s var(--ease-in-out) infinite;
+  pointer-events: none;
+}
+
+.popover-content[data-state="open"] {
+  animation: pace-popover-in 160ms var(--ease-out) both;
+}
+
+.popover-content[data-state="closed"] {
+  animation: pace-popover-out 120ms var(--ease-out) both;
+}
+
+.dialog-overlay[data-state="open"] {
+  animation: pace-fade-in 180ms var(--ease-out) both;
+}
+
+.dialog-overlay[data-state="closed"] {
+  animation: pace-fade-out 140ms var(--ease-out) both;
+}
+
+.dialog-content[data-state="open"] {
+  animation: pace-dialog-in 200ms var(--ease-out) both;
+}
+
+.dialog-content[data-state="closed"] {
+  animation: pace-dialog-out 140ms var(--ease-out) both;
+}
+
+.trend-line-draw {
+  animation: pace-line-draw 520ms var(--ease-out) both;
+}
+
+.trend-area-fade {
+  animation: pace-area-fade 420ms var(--ease-out) 100ms both;
 }
 
 .pressable {
-  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-control)
-    var(--ease-out), border-color var(--dur-control) var(--ease-out), opacity var(--dur-control)
-    var(--ease-out);
+  transition:
+    transform var(--dur-press) var(--ease-out), background-color var(--dur-control)
+    var(--ease-out), border-color var(--dur-control) var(--ease-out), box-shadow var(--dur-control)
+    var(--ease-out), opacity var(--dur-control) var(--ease-out);
 }
 
 .pressable:active:not(:disabled) {
   transform: scale(0.97);
 }
 
+.hover-lift {
+  transition: transform 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms
+    var(--ease-out);
+}
+
+.fab-spring {
+  transition: transform 200ms var(--ease-spring), background-color var(--dur-control)
+    var(--ease-out), box-shadow var(--dur-control) var(--ease-out);
+}
+
+.fab-spring:active {
+  transform: scale(0.92);
+}
+
+.heatmap-cell {
+  transition: transform 140ms var(--ease-spring), box-shadow 160ms var(--ease-out);
+}
+
+.heatmap-cell:active {
+  transform: scale(0.9);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .hover-lift:hover {
+    transform: translateY(-2px);
     border-color: var(--border-strong);
+  }
+
+  .fab-spring:hover {
+    transform: scale(1.06);
+  }
+
+  .fab-spring:hover .fab-plus {
+    transform: rotate(90deg);
+  }
+
+  .heatmap-cell:hover {
+    transform: scale(1.14);
   }
 }
 

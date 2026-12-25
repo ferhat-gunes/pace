@@ -5,6 +5,8 @@ import { HabitsPage } from '@/features/habits/HabitsPage';
 import { OnboardingPage } from '@/features/habits/OnboardingPage';
 import { TodayPage } from '@/features/habits/TodayPage';
 import { useHabitStore } from '@/features/habits/store';
+import { ProgressPage } from '@/features/progress/ProgressPage';
+import { SocialPage } from '@/features/social/SocialPages';
 import {
   Link,
   Outlet,
@@ -17,12 +19,6 @@ import { Compass } from 'lucide-react';
 import { Suspense, lazy, useEffect } from 'react';
 import { AppShell } from './AppShell';
 
-const ProgressPage = lazy(() =>
-  import('@/features/progress/ProgressPage').then((m) => ({ default: m.ProgressPage })),
-);
-const SocialPage = lazy(() =>
-  import('@/features/social/SocialPages').then((m) => ({ default: m.SocialPage })),
-);
 const GroupNewPage = lazy(() =>
   import('@/features/social/SocialPages').then((m) => ({ default: m.GroupNewPage })),
 );

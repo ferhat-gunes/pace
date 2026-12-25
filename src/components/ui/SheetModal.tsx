@@ -63,8 +63,8 @@ export function SheetModal({ open, onOpenChange, title, description, children }:
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[2px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-float)] outline-none">
+        <Dialog.Overlay className="dialog-overlay fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[2px]" />
+        <Dialog.Content className="dialog-content fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-float)] outline-none">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <Dialog.Title className="text-[18px] font-semibold text-[var(--text-primary)]">

@@ -19,7 +19,7 @@ export function SurfaceCard({
 }: SurfaceCardProps) {
   return (
     <div
-      className={`glass-surface rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] ${PADDING_MAP[padding]} ${className}`}
+      className={`rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] ${PADDING_MAP[padding]} ${className}`}
       {...rest}
     >
       {children}
@@ -29,7 +29,7 @@ export function SurfaceCard({
 
 interface StatTileProps {
   label: string;
-  value: string | number;
+  value: ReactNode;
   delta?: string;
   accent?: 'default' | 'primary' | 'streak';
 }

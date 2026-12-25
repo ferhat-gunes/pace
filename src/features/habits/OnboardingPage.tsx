@@ -2,7 +2,6 @@ import { Button, FilterChip } from '@/components/ui';
 import { STARTER_PRESETS } from '@shared/domain';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Check } from 'lucide-react';
-import { AnimatePresence, m } from 'motion/react';
 import { useState } from 'react';
 import { useHabitStore } from './store';
 
@@ -45,55 +44,39 @@ export function OnboardingPage() {
         </Button>
       </div>
 
-      <AnimatePresence mode="wait">
-        {step === 1 ? (
-          <m.div
-            key="onboard-1"
-            initial={{ opacity: 0, x: -12 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -12 }}
-            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-            className="my-auto flex flex-col gap-3"
-          >
-            <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[var(--text-primary)]">
-              Sakin ve sürdürülebilir bir düzen kur.
+      {step === 1 ? (
+        <div key="onboard-1" className="tab-enter my-auto flex flex-col gap-3">
+          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[var(--text-primary)]">
+            Sakin ve sürdürülebilir bir düzen kur.
+          </h1>
+          <p className="text-[15px] leading-relaxed text-[var(--text-secondary)]">
+            Her gün ne yapacağını bil, karmaşa ve gürültü olmadan ilerle. Hesap açmadan hemen
+            başlayabilirsin.
+          </p>
+        </div>
+      ) : (
+        <div key="onboard-2" className="tab-enter my-auto flex flex-col gap-5">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-[24px] font-bold leading-tight tracking-tight text-[var(--text-primary)]">
+              Başlangıç için 1–3 alışkanlık seç
             </h1>
-            <p className="text-[15px] leading-relaxed text-[var(--text-secondary)]">
-              Her gün ne yapacağını bil, karmaşa ve gürültü olmadan ilerle. Hesap açmadan hemen
-              başlayabilirsin.
+            <p className="text-[14px] text-[var(--text-secondary)]">
+              İstediğin zaman düzenleyebilir veya yenisini ekleyebilirsin.
             </p>
-          </m.div>
-        ) : (
-          <m.div
-            key="onboard-2"
-            initial={{ opacity: 0, x: 12 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 12 }}
-            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-            className="my-auto flex flex-col gap-5"
-          >
-            <div className="flex flex-col gap-2">
-              <h1 className="text-[24px] font-bold leading-tight tracking-tight text-[var(--text-primary)]">
-                Başlangıç için 1–3 alışkanlık seç
-              </h1>
-              <p className="text-[14px] text-[var(--text-secondary)]">
-                İstediğin zaman düzenleyebilir veya yenisini ekleyebilirsin.
-              </p>
-            </div>
+          </div>
 
-            <div className="flex flex-wrap gap-2.5">
-              {STARTER_PRESETS.map((preset) => (
-                <FilterChip
-                  key={preset.id}
-                  label={`${preset.label} · ${preset.subtitle}`}
-                  selected={selected.includes(preset.id)}
-                  onClick={() => togglePreset(preset.id)}
-                />
-              ))}
-            </div>
-          </m.div>
-        )}
-      </AnimatePresence>
+          <div className="flex flex-wrap gap-2.5">
+            {STARTER_PRESETS.map((preset) => (
+              <FilterChip
+                key={preset.id}
+                label={`${preset.label} · ${preset.subtitle}`}
+                selected={selected.includes(preset.id)}
+                onClick={() => togglePreset(preset.id)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3">
         {step === 1 ? (

@@ -1,7 +1,6 @@
 import type { HeatmapDay, TrendPoint } from '@shared/domain';
 import { formatShortDateTr } from '@shared/domain';
 import { AlertTriangle } from 'lucide-react';
-import { m } from 'motion/react';
 import { useState } from 'react';
 import { AnimatedNumber } from './AnimatedNumber';
 
@@ -31,7 +30,9 @@ export function ProgressRing({
       aria-valuenow={clamped}
       aria-valuemin={0}
       aria-valuemax={100}
-      className="relative inline-flex shrink-0 items-center justify-center"
+      className={`relative inline-flex shrink-0 items-center justify-center ${
+        clamped === 100 ? 'ring-celebrate' : ''
+      }`}
       style={{ width: size, height: size }}
     >
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
@@ -49,7 +50,7 @@ export function ProgressRing({
           stroke="var(--border-strong)"
           strokeWidth={strokeWidth}
         />
-        <m.circle
+        <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -58,9 +59,8 @@ export function ProgressRing({
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          initial={false}
-          animate={{ strokeDashoffset: offset }}
-          transition={{ type: 'spring', stiffness: 180, damping: 24 }}
+          strokeDashoffset={offset}
+          style={{ transition: 'stroke-dashoffset 420ms var(--ease-out)' }}
         />
       </svg>
       <AnimatedNumber
@@ -122,6 +122,7 @@ export function TrendAreaChart({ points }: TrendAreaChartProps) {
         )}
       </div>
       <svg
+        key={`${points.length}-${first?.point.date ?? ''}-${last?.point.date ?? ''}`}
         viewBox={`0 0 ${width} ${height}`}
         className="h-[130px] w-full overflow-visible"
         role="img"
@@ -133,25 +134,17 @@ export function TrendAreaChart({ points }: TrendAreaChartProps) {
             <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {areaPath && (
-          <m.path
-            d={areaPath}
-            fill="url(#pace-trend-fill)"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.35 }}
-          />
-        )}
-        <m.path
+        {areaPath && <path d={areaPath} fill="url(#pace-trend-fill)" className="trend-area-fade" />}
+        <path
           d={linePath}
           fill="none"
           stroke="var(--accent-primary)"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
-          initial={{ pathLength: 0 }}
-          animate={{ pathLength: 1 }}
-          transition={{ duration: 0.55, ease: [0.23, 1, 0.32, 1] }}
+          pathLength={100}
+          strokeDasharray={100}
+          className="trend-line-draw"
         />
         {coords.map((c, idx) => (
           <circle
@@ -164,7 +157,7 @@ export function TrendAreaChart({ points }: TrendAreaChartProps) {
             strokeWidth="2"
             tabIndex={0}
             aria-label={`${c.point.label}: %${c.point.percent}`}
-            className="cursor-pointer outline-none"
+            className="cursor-pointer outline-none transition-[r,fill] duration-150"
             onMouseEnter={() => setActiveIndex(idx)}
             onClick={() => setActiveIndex(idx)}
             onKeyDown={(e) => {
@@ -211,13 +204,12 @@ export function CalendarHeatmap({ days, onSelectDay }: CalendarHeatmapProps) {
           }
 
           return (
-            <m.button
+            <button
               key={day.date}
               type="button"
-              whileTap={{ scale: 0.92 }}
               onClick={() => handleSelect(day)}
               aria-label={`${formatShortDateTr(day.date)}: %${day.percent} (${day.completed}/${day.planned})`}
-              className={`flex h-7 w-full items-center justify-center rounded-[var(--radius-sm)] border text-[10px] font-semibold cursor-pointer ${cellStyle} ${
+              className={`heatmap-cell flex h-7 w-full items-center justify-center rounded-[var(--radius-sm)] border text-[10px] font-semibold cursor-pointer ${cellStyle} ${
                 isSelected
                   ? 'ring-2 ring-[var(--text-primary)] ring-offset-1 ring-offset-[var(--bg-canvas)]'
                   : ''
@@ -226,7 +218,7 @@ export function CalendarHeatmap({ days, onSelectDay }: CalendarHeatmapProps) {
               {day.status === 'over_limit' && (
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
               )}
-            </m.button>
+            </button>
           );
         })}
       </div>

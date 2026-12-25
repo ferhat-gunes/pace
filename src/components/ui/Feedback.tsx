@@ -45,7 +45,7 @@ export function InlineBanner({
   return (
     <div
       role={role}
-      className={`flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border px-4 py-3 text-[13px] text-[var(--text-primary)] ${border} ${bg}`}
+      className={`tab-enter flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border px-4 py-3 text-[13px] text-[var(--text-primary)] ${border} ${bg}`}
     >
       <div className="flex items-start gap-2.5">
         <ToneIcon
@@ -96,7 +96,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <SurfaceCard padding="lg" className="flex flex-col items-center py-10 text-center">
+    <SurfaceCard padding="lg" className="tab-enter flex flex-col items-center py-10 text-center">
       <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface-subtle)] text-[var(--text-secondary)]">
         {icon}
       </div>
@@ -114,7 +114,7 @@ export function SkeletonLoader({ count = 3 }: { count?: number }) {
       {keys.map((key) => (
         <div
           key={key}
-          className="h-[76px] w-full animate-pulse rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)]"
+          className="skeleton-shimmer h-[76px] w-full rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)]"
         />
       ))}
     </div>

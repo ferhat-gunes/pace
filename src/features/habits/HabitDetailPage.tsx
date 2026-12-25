@@ -1,4 +1,5 @@
 import {
+  AnimatedNumber,
   Button,
   CalendarHeatmap,
   ConfirmationDialog,
@@ -120,9 +121,20 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
       </div>
 
       <div className="grid grid-cols-3 gap-3">
-        <StatTile label="Mevcut Seri" value={`${stats.streaks.current}g`} accent="streak" />
-        <StatTile label="En Uzun Seri" value={`${stats.streaks.best}g`} />
-        <StatTile label="30 Günlük" value={`%${stats.period.completionRate}`} accent="primary" />
+        <StatTile
+          label="Mevcut Seri"
+          value={<AnimatedNumber value={stats.streaks.current} suffix="g" />}
+          accent="streak"
+        />
+        <StatTile
+          label="En Uzun Seri"
+          value={<AnimatedNumber value={stats.streaks.best} suffix="g" />}
+        />
+        <StatTile
+          label="30 Günlük"
+          value={<AnimatedNumber value={stats.period.completionRate} prefix="%" />}
+          accent="primary"
+        />
       </div>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">

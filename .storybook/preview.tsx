@@ -1,5 +1,4 @@
 import type { Preview } from '@storybook/react';
-import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { useEffect } from 'react';
 import '../src/styles/base.css';
 
@@ -40,20 +39,16 @@ const preview: Preview = {
       }, [theme]);
 
       return (
-        <MotionConfig reducedMotion="user">
-          <LazyMotion features={domMax}>
-            <div
-              data-theme={theme}
-              className="min-h-[260px] rounded-[var(--radius-xl)] p-6 text-[var(--text-primary)]"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                backgroundImage: 'var(--ambient-glow)',
-              }}
-            >
-              <Story />
-            </div>
-          </LazyMotion>
-        </MotionConfig>
+        <div
+          data-theme={theme}
+          className="min-h-[260px] rounded-[var(--radius-xl)] p-6 text-[var(--text-primary)]"
+          style={{
+            backgroundColor: 'var(--bg-canvas)',
+            backgroundImage: 'var(--ambient-glow)',
+          }}
+        >
+          <Story />
+        </div>
       );
     },
   ],

@@ -1,4 +1,5 @@
 import {
+  AnimatedNumber,
   Button,
   CalendarHeatmap,
   EmptyState,
@@ -68,9 +69,17 @@ export function ProgressPage() {
       </div>
 
       <div className="grid grid-cols-3 gap-3">
-        <StatTile label="Tamamlanma" value={`%${stats.completionRate}`} accent="primary" />
-        <StatTile label="En Uzun Seri" value={`${stats.bestStreak}g`} accent="streak" />
-        <StatTile label="Check-in" value={stats.totalCheckins} />
+        <StatTile
+          label="Tamamlanma"
+          value={<AnimatedNumber value={stats.completionRate} prefix="%" />}
+          accent="primary"
+        />
+        <StatTile
+          label="En Uzun Seri"
+          value={<AnimatedNumber value={stats.bestStreak} suffix="g" />}
+          accent="streak"
+        />
+        <StatTile label="Check-in" value={<AnimatedNumber value={stats.totalCheckins} />} />
       </div>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">
@@ -87,13 +96,13 @@ export function ProgressPage() {
         <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
           Alışkanlık Kırılımı
         </h2>
-        <div className="flex flex-col gap-3">
+        <div className="stagger-list flex flex-col gap-3">
           {stats.habitBreakdown.map((item) => (
             <Link
               key={item.habitId}
               to="/habits/$habitId"
               params={{ habitId: item.habitId }}
-              className="flex flex-col gap-1.5 rounded-[var(--radius-md)] p-2 hover:bg-[var(--surface-subtle)]"
+              className="flex flex-col gap-1.5 rounded-[var(--radius-md)] p-2 transition-colors hover:bg-[var(--surface-subtle)]"
             >
               <div className="flex items-center justify-between text-[13px]">
                 <span className="font-semibold text-[var(--text-primary)]">{item.name}</span>
@@ -103,8 +112,11 @@ export function ProgressPage() {
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
                 <div
-                  className="h-full rounded-full bg-[var(--accent-primary)]"
-                  style={{ width: `${item.rate}%` }}
+                  className="h-full w-full origin-left rounded-full bg-[var(--accent-primary)] transition-transform duration-300"
+                  style={{
+                    transform: `scaleX(${Math.max(0, Math.min(1, item.rate / 100))})`,
+                    transitionTimingFunction: 'var(--ease-out)',
+                  }}
                 />
               </div>
             </Link>

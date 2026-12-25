@@ -3,7 +3,7 @@ import { describeHabitRuleTr, formatNumberTr, stateFor } from '@shared/domain';
 import type { Checkin, Habit } from '@shared/schemas';
 import { Link } from '@tanstack/react-router';
 import { AlertTriangle, Users } from 'lucide-react';
-import { m } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
 
 interface HabitCardProps {
   habit: Habit;
@@ -18,6 +18,31 @@ export function HabitCard({ habit, day, checkins, weekStart, onLog }: HabitCardP
   const isDone = resolved.status === 'done';
   const isExceeded = resolved.status === 'over_limit';
   const ruleLabel = describeHabitRuleTr(habit, day);
+  const [justCompleted, setJustCompleted] = useState(false);
+  const celebrateTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (celebrateTimerRef.current !== null) {
+        window.clearTimeout(celebrateTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCheckToggle = () => {
+    if (!isDone) {
+      setJustCompleted(true);
+      if (celebrateTimerRef.current !== null) {
+        window.clearTimeout(celebrateTimerRef.current);
+      }
+      celebrateTimerRef.current = window.setTimeout(() => {
+        setJustCompleted(false);
+      }, 460);
+    } else {
+      setJustCompleted(false);
+    }
+    onLog(habit.id, isDone ? 0 : 1);
+  };
 
   return (
     <SurfaceCard
@@ -47,20 +72,25 @@ export function HabitCard({ habit, day, checkins, weekStart, onLog }: HabitCardP
         </Link>
 
         {habit.tracking === 'check' ? (
-          <m.button
+          <button
             type="button"
-            whileTap={{ scale: 0.9 }}
-            animate={{ scale: isDone ? [1, 1.08, 1] : 1 }}
-            transition={{ type: 'spring', stiffness: 450, damping: 26 }}
             aria-label={isDone ? `${habit.name} tamamlandı, geri al` : `${habit.name} tamamla`}
             aria-pressed={isDone}
-            onClick={() => onLog(habit.id, isDone ? 0 : 1)}
-            className={`flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[var(--radius-pill)] border cursor-pointer transition-colors ${
+            onClick={handleCheckToggle}
+            className={`pressable relative flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[var(--radius-pill)] border cursor-pointer ${
+              justCompleted ? 'check-pop' : ''
+            } ${
               isDone
                 ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--on-accent-primary)]'
                 : 'border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--text-muted)] hover:border-[var(--accent-primary)]'
             }`}
           >
+            {justCompleted && (
+              <span
+                aria-hidden="true"
+                className="check-ripple pointer-events-none absolute inset-0 rounded-[var(--radius-pill)] border-2 border-[var(--accent-primary)]"
+              />
+            )}
             <svg
               viewBox="0 0 24 24"
               className="h-5 w-5"
@@ -71,14 +101,18 @@ export function HabitCard({ habit, day, checkins, weekStart, onLog }: HabitCardP
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <m.path
+              <path
                 d="M5 13l4 4L19 7"
-                initial={false}
-                animate={{ pathLength: isDone ? 1 : 0, opacity: isDone ? 1 : 0.3 }}
-                transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+                strokeDasharray={24}
+                strokeDashoffset={isDone ? 0 : 24}
+                style={{
+                  opacity: isDone ? 1 : 0.3,
+                  transition:
+                    'stroke-dashoffset 220ms var(--ease-out), opacity 160ms var(--ease-out)',
+                }}
               />
             </svg>
-          </m.button>
+          </button>
         ) : (
           <NumericStepper
             label={habit.name}
@@ -95,13 +129,18 @@ export function HabitCard({ habit, day, checkins, weekStart, onLog }: HabitCardP
       {habit.tracking === 'quantity' && (
         <div className="flex flex-col gap-1.5">
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-            <m.div
-              className={`h-full rounded-full ${
-                isExceeded ? 'bg-[var(--status-danger)]' : 'bg-[var(--accent-primary)]'
+            <div
+              className={`h-full w-full origin-left rounded-full ${
+                isExceeded
+                  ? 'bg-[var(--status-danger)]'
+                  : resolved.progressRatio >= 1
+                    ? 'progress-shimmer bg-[var(--accent-primary)]'
+                    : 'bg-[var(--accent-primary)]'
               }`}
-              initial={false}
-              animate={{ width: `${Math.round(resolved.progressRatio * 100)}%` }}
-              transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+              style={{
+                transform: `scaleX(${Math.max(0, Math.min(1, resolved.progressRatio))})`,
+                transition: 'transform 280ms var(--ease-spring-soft)',
+              }}
             />
           </div>
           <div className="flex items-center justify-between text-[12px]">

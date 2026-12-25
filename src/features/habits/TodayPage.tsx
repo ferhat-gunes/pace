@@ -1,4 +1,5 @@
 import {
+  AnimatedNumber,
   Button,
   EmptyState,
   FilterChip,
@@ -21,7 +22,6 @@ import {
 } from '@shared/domain';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CalendarCheck2, Flame, Plus } from 'lucide-react';
-import { m } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { HabitCard } from './HabitCard';
 import { useHabitStore } from './store';
@@ -56,6 +56,7 @@ export function TodayPage() {
   }, [hydrated, onboardingCompleted, habits.length, navigate]);
 
   const weekDays = useMemo(() => weekDaysIso(selectedDate, weekStart), [selectedDate, weekStart]);
+  const selectedDayIndex = weekDays.indexOf(selectedDate);
 
   const plannedForDay = useMemo(
     () => habits.filter((h) => isPlannedOn(h, selectedDate, checkins, weekStart)),
@@ -151,11 +152,14 @@ export function TodayPage() {
               Bugünkü İlerleme
             </span>
             <span className="font-mono-num text-[13px] text-[var(--text-secondary)]">
-              {summary.completed} / {summary.planned} tamamlandı
+              <AnimatedNumber value={summary.completed} /> / {summary.planned} tamamlandı
             </span>
             <div className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--accent-streak-soft)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-streak-ink)]">
-              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="font-mono-num">{streak} gün seri</span>
+              <Flame
+                className={`h-3.5 w-3.5 ${streak > 0 ? 'flame-alive' : ''}`}
+                aria-hidden="true"
+              />
+              <AnimatedNumber value={streak} suffix=" gün seri" className="font-mono-num" />
             </div>
           </div>
         </div>
@@ -164,8 +168,20 @@ export function TodayPage() {
       {/* 7 Günlük Tarih Şeridi */}
       <fieldset
         aria-label="Haftalık tarih seçimi"
-        className="m-0 grid grid-cols-7 gap-1.5 border-0 p-0"
+        className="relative m-0 grid grid-cols-7 gap-1.5 border-0 p-0"
       >
+        {selectedDayIndex !== -1 && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 rounded-[var(--radius-md)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]"
+            style={{
+              width: 'calc((100% - 36px) / 7)',
+              transform: `translateX(calc(${selectedDayIndex} * (100% + 6px)))`,
+              transition: 'transform 240ms var(--ease-spring-soft)',
+              willChange: 'transform',
+            }}
+          />
+        )}
         {weekDays.map((day) => {
           const isSelected = day === selectedDate;
           const isToday = day === todayIso;
@@ -178,31 +194,22 @@ export function TodayPage() {
               type="button"
               onClick={() => setSelectedDate(day)}
               aria-pressed={isSelected}
-              className={`relative flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border cursor-pointer transition-colors ${
+              className={`relative z-10 flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border cursor-pointer transition-colors duration-150 ${
                 isSelected
-                  ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                  ? 'border-transparent text-[var(--accent-primary)]'
                   : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
               }`}
             >
-              {isSelected && (
-                <m.span
-                  layoutId="week-day-pill"
-                  transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                  className="absolute inset-0 rounded-[calc(var(--radius-md)-1px)] bg-[var(--accent-primary-soft)]"
-                />
-              )}
-              <span className="relative z-10 text-[11px] font-medium uppercase">
-                {formatShortDayTr(day)}
-              </span>
+              <span className="text-[11px] font-medium uppercase">{formatShortDayTr(day)}</span>
               <span
-                className={`relative z-10 font-mono-num text-[14px] font-semibold ${
+                className={`font-mono-num text-[14px] font-semibold ${
                   isToday && !isSelected ? 'text-[var(--accent-primary)]' : ''
                 }`}
               >
                 {formatDayNumberTr(day)}
               </span>
               <span
-                className={`relative z-10 h-1.5 w-1.5 rounded-full ${
+                className={`h-1.5 w-1.5 rounded-full ${
                   allDone ? 'bg-[var(--accent-primary)]' : 'bg-transparent'
                 }`}
                 aria-hidden="true"
@@ -256,26 +263,16 @@ export function TodayPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {filteredHabits.map((habit, idx) => (
-            <m.div
+        <div className="stagger-list grid grid-cols-1 gap-3 md:grid-cols-2">
+          {filteredHabits.map((habit) => (
+            <HabitCard
               key={habit.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.22,
-                delay: Math.min(idx, 5) * 0.04,
-                ease: [0.23, 1, 0.32, 1],
-              }}
-            >
-              <HabitCard
-                habit={habit}
-                day={selectedDate}
-                checkins={checkins}
-                weekStart={weekStart}
-                onLog={(id, value) => void setCheckin(id, selectedDate, value)}
-              />
-            </m.div>
+              habit={habit}
+              day={selectedDate}
+              checkins={checkins}
+              weekStart={weekStart}
+              onLog={(id, value) => void setCheckin(id, selectedDate, value)}
+            />
           ))}
         </div>
       )}

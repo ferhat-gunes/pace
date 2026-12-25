@@ -17,7 +17,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   coral:
     'bg-[var(--accent-streak)] text-[var(--on-accent-streak)] hover:bg-[var(--accent-streak-hover)] border border-transparent',
   secondary:
-    'glass-surface bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]',
+    'bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]',
   ghost:
     'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] border border-transparent',
   danger: 'bg-[var(--status-danger)] text-white border border-transparent hover:opacity-90',

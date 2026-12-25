@@ -67,18 +67,30 @@ export function isActiveOn(habit: Habit, day: string): boolean {
   return !s.paused && !s.archivedAt;
 }
 
+const checkinIndexCache = new WeakMap<readonly Checkin[], Map<string, Checkin>>();
+
+function getCheckinIndex(checkins: readonly Checkin[]): Map<string, Checkin> {
+  const cached = checkinIndexCache.get(checkins);
+  if (cached) return cached;
+
+  const index = new Map<string, Checkin>();
+  for (const row of checkins) {
+    const key = `${row.habitId}\0${row.habitDate}`;
+    const existing = index.get(key);
+    if (!existing || row.revision >= existing.revision) {
+      index.set(key, row);
+    }
+  }
+  checkinIndexCache.set(checkins, index);
+  return index;
+}
+
 export function checkinFor(
   habitId: string,
   day: string,
   checkins: readonly Checkin[],
 ): Checkin | null {
-  let latest: Checkin | null = null;
-  for (const row of checkins) {
-    if (row.habitId !== habitId || row.habitDate !== day) continue;
-    if (!latest || row.revision >= latest.revision) {
-      latest = row;
-    }
-  }
+  const latest = getCheckinIndex(checkins).get(`${habitId}\0${day}`);
   if (!latest || latest.deleted) return null;
   return latest;
 }
