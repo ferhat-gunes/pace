@@ -9,7 +9,9 @@ interface SegmentedControlProps<T extends string> {
   options: readonly SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
-  ariaLabel: string;
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
+  roleMode?: 'radiogroup' | 'tablist';
   fullWidth?: boolean;
 }
 
@@ -18,6 +20,8 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   ariaLabel,
+  ariaLabelledBy,
+  roleMode = 'radiogroup',
   fullWidth = false,
 }: SegmentedControlProps<T>) {
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -27,16 +31,21 @@ export function SegmentedControl<T extends string>({
   );
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    const idx = options.findIndex((o) => o.value === value);
-    if (idx === -1) return;
+    const keys =
+      roleMode === 'radiogroup'
+        ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']
+        : ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
     e.preventDefault();
+    const idx = options.findIndex((o) => o.value === value);
+    const base = idx === -1 ? 0 : idx;
+    const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
     const nextIdx =
       e.key === 'Home'
         ? 0
         : e.key === 'End'
           ? options.length - 1
-          : (idx + (e.key === 'ArrowRight' ? 1 : -1) + options.length) % options.length;
+          : (base + delta + options.length) % options.length;
     const next = options[nextIdx];
     if (next) {
       onChange(next.value);
@@ -44,10 +53,13 @@ export function SegmentedControl<T extends string>({
     }
   };
 
+  const isRadio = roleMode === 'radiogroup';
+
   return (
     <div
-      role="tablist"
+      role={isRadio ? 'radiogroup' : 'tablist'}
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       onKeyDown={handleKeyDown}
       className={`rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-1 ${
         fullWidth ? 'block w-full' : 'inline-block'
@@ -76,11 +88,12 @@ export function SegmentedControl<T extends string>({
                 buttonRefs.current[idx] = el;
               }}
               type="button"
-              role="tab"
-              aria-selected={active}
-              tabIndex={active ? 0 : -1}
+              role={isRadio ? 'radio' : 'tab'}
+              aria-checked={isRadio ? active : undefined}
+              aria-selected={!isRadio ? active : undefined}
+              tabIndex={idx === activeIndex ? 0 : -1}
               onClick={() => onChange(opt.value)}
-              className={`relative z-10 min-h-[40px] truncate rounded-[calc(var(--radius-md)-4px)] px-1.5 text-[12px] font-semibold cursor-pointer transition-colors duration-150 sm:px-2.5 sm:text-[13px] ${
+              className={`relative z-10 min-h-[44px] truncate rounded-[calc(var(--radius-md)-4px)] px-1.5 text-[12px] font-semibold cursor-pointer transition-colors duration-150 sm:px-2.5 sm:text-[13px] ${
                 active
                   ? 'text-[var(--text-primary)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

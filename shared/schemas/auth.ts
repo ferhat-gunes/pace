@@ -41,6 +41,11 @@ export const otpVerifySchema = z.object({
 export const setPasswordSchema = z.object({
   newPassword: passwordSchema,
   currentPassword: z.string().optional(),
+  otpCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, '6 haneli doğrulama kodunu gir.')
+    .optional(),
 });
 
 export const deleteAccountSchema = z

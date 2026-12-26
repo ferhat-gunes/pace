@@ -1,4 +1,5 @@
 import { Button, EmptyState, ErrorState, SkeletonLoader } from '@/components/ui';
+import { useAuthStore } from '@/features/auth/authStore';
 import { HabitDetailPage } from '@/features/habits/HabitDetailPage';
 import { HabitFormPage } from '@/features/habits/HabitFormPage';
 import { HabitsPage } from '@/features/habits/HabitsPage';
@@ -44,14 +45,9 @@ const NotificationsPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import('@/features/settings/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
-const AppearanceSettingsPage = lazy(() =>
-  import('@/features/settings/AppearanceSettingsPage').then((m) => ({
-    default: m.AppearanceSettingsPage,
-  })),
-);
-const ProfileSettingsPage = lazy(() =>
-  import('@/features/settings/ProfileSettingsPage').then((m) => ({
-    default: m.ProfileSettingsPage,
+const AccountSecuritySettingsPage = lazy(() =>
+  import('@/features/settings/AccountSecuritySettingsPage').then((m) => ({
+    default: m.AccountSecuritySettingsPage,
   })),
 );
 const DataSettingsPage = lazy(() =>
@@ -67,11 +63,6 @@ const NotificationSettingsPage = lazy(() =>
 const PrivacySettingsPage = lazy(() =>
   import('@/features/settings/PrivacySettingsPage').then((m) => ({
     default: m.PrivacySettingsPage,
-  })),
-);
-const SecuritySettingsPage = lazy(() =>
-  import('@/features/settings/SecuritySettingsPage').then((m) => ({
-    default: m.SecuritySettingsPage,
   })),
 );
 
@@ -104,7 +95,8 @@ const todayRoute = createRoute({
       throw redirect({ to: '/invite/$token', params: { token: joinToken } });
     }
     const state = useHabitStore.getState();
-    if (state.hydrated && !state.onboardingCompleted && state.habits.length === 0) {
+    const authUser = useAuthStore.getState().user;
+    if (!authUser && state.hydrated && !state.onboardingCompleted && state.habits.length === 0) {
       throw redirect({ to: '/onboarding' });
     }
   },
@@ -210,10 +202,18 @@ const profileRoute = createRoute({
   component: ProfilePage,
 });
 
+const settingsAccountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/settings/account',
+  component: AccountSecuritySettingsPage,
+});
+
 const settingsProfileRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings/profile',
-  component: ProfileSettingsPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/account' });
+  },
 });
 
 const settingsNotificationsRoute = createRoute({
@@ -225,7 +225,9 @@ const settingsNotificationsRoute = createRoute({
 const settingsAppearanceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings/appearance',
-  component: AppearanceSettingsPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/profile' });
+  },
 });
 
 const settingsPrivacyRoute = createRoute({
@@ -237,7 +239,9 @@ const settingsPrivacyRoute = createRoute({
 const settingsSecurityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings/security',
-  component: SecuritySettingsPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/account' });
+  },
 });
 
 const settingsDataRoute = createRoute({
@@ -262,6 +266,7 @@ const routeTree = rootRoute.addChildren([
   authRoute,
   notificationsRoute,
   profileRoute,
+  settingsAccountRoute,
   settingsProfileRoute,
   settingsNotificationsRoute,
   settingsAppearanceRoute,

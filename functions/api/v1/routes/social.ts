@@ -20,6 +20,7 @@ import {
   habitVersions,
   habits,
   invites,
+  notificationPreferences,
   notifications,
   userPrivacySettings,
   users,
@@ -80,25 +81,47 @@ socialRoutes.patch('/profile', requireAuth, validateJson(updateProfileSchema), a
     }
   }
 
+  if (body.timezone) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: body.timezone });
+    } catch {
+      return c.json(apiError('VALIDATION_ERROR', 'Geçersiz saat dilimi.'), 400);
+    }
+  }
+
   const now = new Date().toISOString();
   if (body.username && body.username !== user.username) {
     usernameChangedAt = now;
   }
 
   try {
-    await db
-      .update(users)
-      .set({
-        displayName: body.displayName ?? user.displayName,
-        username: body.username ?? user.username,
-        usernameChangedAt,
-        weekStart: body.weekStart ?? user.weekStart,
-        timezone: body.timezone ?? user.timezone,
-        updatedAt: now,
-      })
-      .where(eq(users.id, user.id));
-  } catch {
-    return c.json(apiError('USERNAME_TAKEN', 'Bu kullanıcı adı zaten alınmış.'), 409);
+    const stmts: BatchItem<'sqlite'>[] = [
+      db
+        .update(users)
+        .set({
+          displayName: body.displayName ?? user.displayName,
+          username: body.username ?? user.username,
+          usernameChangedAt,
+          weekStart: body.weekStart ?? user.weekStart,
+          timezone: body.timezone ?? user.timezone,
+          updatedAt: now,
+        })
+        .where(eq(users.id, user.id)),
+    ];
+    if (body.timezone && body.timezone !== user.timezone) {
+      stmts.push(
+        db
+          .update(notificationPreferences)
+          .set({ timezone: body.timezone, updatedAt: now })
+          .where(eq(notificationPreferences.userId, user.id)),
+      );
+    }
+    await db.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
+  } catch (err) {
+    if (String(err).includes('UNIQUE')) {
+      return c.json(apiError('USERNAME_TAKEN', 'Bu kullanıcı adı zaten alınmış.'), 409);
+    }
+    throw err;
   }
 
   return c.json({
@@ -123,11 +146,29 @@ socialRoutes.get('/privacy', requireAuth, async (c) => {
     .where(eq(userPrivacySettings.userId, user.id))
     .get();
   const blockedIds = safeJsonParse<string[]>(row?.blockedUserIdsJson, []);
+  const blockedUserRows =
+    blockedIds.length > 0
+      ? await db
+          .select({ id: users.id, username: users.username, displayName: users.displayName })
+          .from(users)
+          .where(inArray(users.id, blockedIds))
+      : [];
+  const blockedById = new Map(blockedUserRows.map((u) => [u.id, u]));
+  const blockedUsers = blockedIds.map((id) => {
+    const u = blockedById.get(id);
+    return {
+      id,
+      username: u?.username ?? null,
+      displayName: u?.displayName ?? '',
+    };
+  });
+
   return c.json({
     profileVisibility: (row?.profileVisibility ?? 'friends') as 'friends' | 'private',
     allowFriendRequests: (row?.allowFriendRequests ?? 'everyone') as 'everyone' | 'nobody',
     allowGroupInvites: (row?.allowGroupInvites ?? 'everyone') as 'everyone' | 'friends' | 'nobody',
     blockedUserIds: blockedIds,
+    blockedUsers,
   });
 });
 
@@ -1018,6 +1059,30 @@ socialRoutes.post(
           apiError('FORBIDDEN', 'Grup davetleri gizlilik ayarlarından kapatılmış.'),
           403,
         );
+      }
+      if (privacy?.allowGroupInvites === 'friends' && inv.inviterId !== user.id) {
+        const friendship = await db
+          .select({ id: friendships.id })
+          .from(friendships)
+          .where(
+            and(
+              eq(friendships.status, 'accepted'),
+              or(
+                and(
+                  eq(friendships.requesterId, user.id),
+                  eq(friendships.addresseeId, inv.inviterId),
+                ),
+                and(
+                  eq(friendships.requesterId, inv.inviterId),
+                  eq(friendships.addresseeId, user.id),
+                ),
+              ),
+            ),
+          )
+          .get();
+        if (!friendship) {
+          return c.json(apiError('FORBIDDEN', 'Grup davetleri yalnızca arkadaşlarına açık.'), 403);
+        }
       }
 
       const existing = await db

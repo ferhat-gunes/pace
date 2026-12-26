@@ -16,7 +16,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { drizzle } from 'drizzle-orm/d1';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { checkins, groupMembers, habitVersions, habits } from '../../../db/schema';
+import { checkins, groupMembers, habitVersions, habits, users } from '../../../db/schema';
 import { requireAuth, safeJsonParse, validateJson } from '../middleware';
 import { type AppBindings, apiError } from '../types';
 
@@ -592,18 +592,39 @@ backupExportRoutes.post('/import', validateJson(paceBackupSchema), async (c) => 
 
   // Load caller's existing habits and checkins once (zero N+1 queries)
   const [ownedHabits, ownedCheckins] = await Promise.all([
-    db.select({ id: habits.id }).from(habits).where(eq(habits.userId, user.id)),
+    db
+      .select({
+        id: habits.id,
+        name: habits.name,
+        tracking: habits.tracking,
+        direction: habits.direction,
+        startDate: habits.startDate,
+        archivedAt: habits.archivedAt,
+      })
+      .from(habits)
+      .where(eq(habits.userId, user.id)),
     db
       .select({ habitId: checkins.habitId, habitDate: checkins.habitDate })
       .from(checkins)
       .where(eq(checkins.userId, user.id)),
   ]);
   const ownedHabitIds = new Set(ownedHabits.map((h) => h.id));
+  const ownedBySignature = new Map<string, string>();
+  for (const h of ownedHabits) {
+    if (h.archivedAt) continue;
+    const sig = `${h.name.trim().toLowerCase()}|${h.tracking}|${h.direction}|${h.startDate}`;
+    if (!ownedBySignature.has(sig)) ownedBySignature.set(sig, h.id);
+  }
   const existingCheckinKeys = new Set(ownedCheckins.map((ck) => `${ck.habitId}\0${ck.habitDate}`));
 
-  // Map imported habit IDs -> fresh server UUIDs (or existing owned IDs) to prevent cross-user PK collisions
+  // Map imported habit IDs -> fresh server UUIDs (or existing owned IDs) to prevent cross-user PK collisions & re-import duplicates
   const habitIdMap = new Map<string, string>();
-  const batchStmts: BatchItem<'sqlite'>[] = [];
+  const batchStmts: BatchItem<'sqlite'>[] = [
+    db
+      .update(users)
+      .set({ weekStart: backup.preferences.weekStart, updatedAt: now })
+      .where(eq(users.id, user.id)),
+  ];
   let importedHabits = 0;
 
   for (const h of backup.habits) {
@@ -611,9 +632,16 @@ backupExportRoutes.post('/import', validateJson(paceBackupSchema), async (c) => 
       habitIdMap.set(h.id, h.id);
       continue;
     }
+    const sig = `${h.name.trim().toLowerCase()}|${h.tracking}|${h.direction}|${h.startDate}`;
+    const existingSigId = ownedBySignature.get(sig);
+    if (existingSigId) {
+      habitIdMap.set(h.id, existingSigId);
+      continue;
+    }
 
     const newHabitId = crypto.randomUUID();
     habitIdMap.set(h.id, newHabitId);
+    ownedBySignature.set(sig, newHabitId);
     importedHabits++;
 
     batchStmts.push(

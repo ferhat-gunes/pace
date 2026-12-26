@@ -1,7 +1,7 @@
 import { useAuthStore } from '@/features/auth/authStore';
 import { listPendingMutations, resetDbHandleForTests } from '@/features/habits/db';
 import { useHabitStore } from '@/features/habits/store';
-import { authApi, habitsApi } from '@/lib/api';
+import { ApiClientError, authApi, habitsApi } from '@/lib/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('useHabitStore (IndexedDB local-first)', () => {
@@ -132,5 +132,56 @@ describe('useHabitStore (IndexedDB local-first)', () => {
     expect(useHabitStore.getState().habits).toHaveLength(0);
     expect(useHabitStore.getState().checkins).toHaveLength(0);
     expect(await listPendingMutations()).toHaveLength(0);
+  });
+
+  it('preserves pending mutations on 401/429, sanitizes guest import, and unblocks sync via discardGuestHabits', async () => {
+    const habit = await useHabitStore.getState().addHabit({
+      name: 'Koşu',
+      tracking: 'check',
+      direction: 'at_least',
+      unit: '',
+      target: 1,
+      schedule: { type: 'daily' },
+    });
+    useAuthStore.setState({
+      initialized: true,
+      user: {
+        id: 'u1',
+        email: 'a@b.com',
+        username: 'a',
+        usernameChangedAt: null,
+        displayName: 'A',
+        weekStart: 1,
+        timezone: 'Europe/Istanbul',
+        hasPassword: false,
+      },
+    });
+    await useHabitStore.getState().setCheckin(habit.id, '2026-12-25', 1);
+
+    vi.spyOn(habitsApi, 'upsertCheckin').mockRejectedValueOnce(
+      new ApiClientError(401, 'UNAUTHORIZED', 'Oturum süresi doldu'),
+    );
+    await useHabitStore.getState().flushPendingQueue();
+    expect(await listPendingMutations()).toHaveLength(1);
+    expect(useHabitStore.getState().syncState).toBe('error');
+
+    vi.spyOn(habitsApi, 'list').mockResolvedValue({ habits: [], checkins: [] });
+    await useHabitStore.getState().discardGuestHabits();
+    expect(useHabitStore.getState().habits).toHaveLength(0);
+    expect(useHabitStore.getState().pendingMigrationCount).toBe(0);
+
+    // Guest import sanitizes cloud userId and groupId
+    useAuthStore.setState({ user: null });
+    await useHabitStore.getState().importBackup(
+      JSON.stringify({
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        preferences: { weekStart: 0 },
+        habits: [{ ...habit, userId: 'cloud-user-99', groupId: 'grp-99' }],
+        checkins: [],
+      }),
+    );
+    expect(useHabitStore.getState().habits[0]?.userId).toBe('guest-local');
+    expect(useHabitStore.getState().habits[0]?.groupId).toBeNull();
   });
 });

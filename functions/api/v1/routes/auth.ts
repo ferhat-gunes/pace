@@ -647,7 +647,7 @@ authRoutes.post('/password/set', requireAuth, validateJson(setPasswordSchema), a
     );
   }
 
-  const { currentPassword, newPassword } = c.req.valid('json');
+  const { currentPassword, newPassword, otpCode } = c.req.valid('json');
   const db = drizzle(c.env.DB);
   const cred = await db.select().from(credentials).where(eq(credentials.userId, user.id)).get();
   const now = new Date().toISOString();
@@ -657,12 +657,22 @@ authRoutes.post('/password/set', requireAuth, validateJson(setPasswordSchema), a
   const currentTokenHash = currentToken ? await sha256Hex(currentToken) : null;
 
   if (cred) {
-    if (!currentPassword) {
-      return c.json(apiError('INVALID_CREDENTIALS', 'Mevcut şifreni gir.'), 400);
-    }
-    const curHash = await derivePasswordHash(currentPassword, cred.salt, cred.iterations);
-    if (!timingSafeEqualStr(curHash, cred.passwordHash)) {
-      return c.json(apiError('INVALID_CREDENTIALS', 'Mevcut şifren hatalı.'), 401);
+    if (otpCode) {
+      const secret = getAuthSecret(c.env, c.req.raw);
+      const verified = await verifyOtpAttempt(db, secret, user.email, 'login', otpCode, now);
+      if (!verified.ok) {
+        return c.json(apiError('INVALID_OTP', verified.message), 401);
+      }
+    } else if (currentPassword) {
+      const curHash = await derivePasswordHash(currentPassword, cred.salt, cred.iterations);
+      if (!timingSafeEqualStr(curHash, cred.passwordHash)) {
+        return c.json(apiError('INVALID_CREDENTIALS', 'Mevcut şifren hatalı.'), 401);
+      }
+    } else {
+      return c.json(
+        apiError('INVALID_CREDENTIALS', 'Mevcut şifreni veya e-posta kodunu gir.'),
+        400,
+      );
     }
     const stmts = [
       db
@@ -726,23 +736,28 @@ authRoutes.delete('/account', requireAuth, validateJson(deleteAccountSchema), as
 
   // Prevent cascade-deleting multi-member groups owned by this user
   const ownedGroups = await db
-    .select({ id: groups.id })
+    .select({ id: groups.id, name: groups.name })
     .from(groups)
     .where(eq(groups.ownerId, user.id));
+  const blockingGroups: Array<{ id: string; name: string }> = [];
   for (const g of ownedGroups) {
     const members = await db
       .select({ id: groupMembers.id })
       .from(groupMembers)
       .where(eq(groupMembers.groupId, g.id));
     if (members.length > 1) {
-      return c.json(
-        apiError(
-          'TRANSFER_REQUIRED',
-          'Hesabını silmeden önce sahibi olduğun grupların sahipliğini devret.',
-        ),
-        409,
-      );
+      blockingGroups.push({ id: g.id, name: g.name });
     }
+  }
+  if (blockingGroups.length > 0) {
+    return c.json(
+      apiError(
+        'TRANSFER_REQUIRED',
+        'Hesabını silmeden önce sahibi olduğun grupların sahipliğini devret.',
+        { groups: blockingGroups },
+      ),
+      409,
+    );
   }
 
   if (password) {

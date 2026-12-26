@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/features/auth/authStore';
 import {
   enqueueCoalescedMutation,
   listPendingMutations,
@@ -5,7 +6,7 @@ import {
   resetDbHandleForTests,
 } from '@/features/habits/db';
 import { useHabitStore } from '@/features/habits/store';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('offline queue coalescing & conflict resolution', () => {
   beforeEach(async () => {
@@ -82,5 +83,11 @@ describe('offline queue coalescing & conflict resolution', () => {
 
     await useHabitStore.getState().resolveConflictUseServer();
     expect(useHabitStore.getState().syncConflict).toBeNull();
+  });
+
+  it('rejects logout when browser is offline to prevent zombie sessions', async () => {
+    const onLineSpy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await expect(useAuthStore.getState().logout()).rejects.toThrow(/Çevrimdışı/);
+    onLineSpy.mockRestore();
   });
 });

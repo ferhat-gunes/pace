@@ -1,4 +1,4 @@
-import { ApiClientError, type AuthUser, authApi, notificationsApi } from '@/lib/api';
+import { ApiClientError, type AuthUser, authApi, notificationsApi, socialApi } from '@/lib/api';
 import type { LoginInput } from '@shared/schemas';
 import { create } from 'zustand';
 
@@ -60,6 +60,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user: meRes.user,
         pushEnabled: capRes.pushEnabled,
       });
+      if (meRes.user) {
+        try {
+          const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          if (browserTz && browserTz !== meRes.user.timezone) {
+            void socialApi
+              .updateProfile({ timezone: browserTz })
+              .then((r) => get().setUser(r.user))
+              .catch(() => {});
+          }
+        } catch {
+          // ignore Intl errors
+        }
+      }
       return meRes.user;
     } catch (err) {
       // Only clear user on explicit 401; keep cached user on offline/network errors
@@ -93,7 +106,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
-    await authApi.logout().catch(() => {});
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new Error('Çevrimdışıyken oturum kapatılamaz. İnternet bağlantını kontrol et.');
+    }
+    try {
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager?.getSubscription();
+        if (sub) {
+          await notificationsApi.unsubscribePush(sub.endpoint).catch(() => {});
+          await sub.unsubscribe().catch(() => {});
+        }
+      }
+    } catch {
+      // ignore push unsubscribe errors
+    }
+    await authApi.logout();
     writeCachedUser(null);
     set({ user: null, unreadCount: 0 });
     const { useHabitStore } = await import('@/features/habits/store');
@@ -101,6 +129,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logoutAll: async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new Error('Çevrimdışıyken oturum kapatılamaz. İnternet bağlantını kontrol et.');
+    }
+    try {
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager?.getSubscription();
+        if (sub) {
+          await notificationsApi.unsubscribePush(sub.endpoint).catch(() => {});
+          await sub.unsubscribe().catch(() => {});
+        }
+      }
+    } catch {
+      // ignore push unsubscribe errors
+    }
     await authApi.logoutAll();
     writeCachedUser(null);
     set({ user: null, unreadCount: 0 });

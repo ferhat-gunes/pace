@@ -84,10 +84,10 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ email, code }),
     }),
-  setPassword: (newPassword: string, currentPassword?: string) =>
+  setPassword: (newPassword: string, opts?: { currentPassword?: string; otpCode?: string }) =>
     apiRequest<{ ok: boolean; hasPassword: boolean }>('/auth/password/set', {
       method: 'POST',
-      body: JSON.stringify({ newPassword, currentPassword }),
+      body: JSON.stringify({ newPassword, ...opts }),
     }),
   logout: () => apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST', body: '{}' }),
   logoutAll: () => apiRequest<{ ok: boolean }>('/auth/logout-all', { method: 'POST', body: '{}' }),
@@ -173,7 +173,13 @@ export const socialApi = {
     timezone?: string;
   }) =>
     apiRequest<{ user: AuthUser }>('/profile', { method: 'PATCH', body: JSON.stringify(input) }),
-  getPrivacy: () => apiRequest<PrivacySettings & { blockedUserIds: string[] }>('/privacy'),
+  getPrivacy: () =>
+    apiRequest<
+      PrivacySettings & {
+        blockedUserIds: string[];
+        blockedUsers?: Array<{ id: string; username: string | null; displayName: string }>;
+      }
+    >('/privacy'),
   updatePrivacy: (input: PrivacySettings) =>
     apiRequest<{ ok: boolean }>('/privacy', { method: 'PATCH', body: JSON.stringify(input) }),
   blockUser: (userId: string) =>
@@ -314,5 +320,10 @@ export const notificationsApi = {
     apiRequest<{ ok: boolean }>('/notifications/push/subscribe', {
       method: 'POST',
       body: JSON.stringify(sub),
+    }),
+  unsubscribePush: (endpoint: string) =>
+    apiRequest<{ ok: boolean }>('/notifications/push/subscribe', {
+      method: 'DELETE',
+      body: JSON.stringify({ endpoint }),
     }),
 };

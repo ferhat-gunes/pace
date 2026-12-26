@@ -625,4 +625,304 @@ describe('API v2 with SQLite-backed D1 migrations', () => {
     const h2Count = sqlite.prepare('SELECT COUNT(*) AS c FROM habits').all()[0] as { c: number };
     expect(h2Count.c).toBe(2);
   });
+
+  it('returns blockedUsers with username, enforces allowGroupInvites=friends, and syncs timezone', async () => {
+    const db = createSqliteD1();
+    const env = makeEnv(db);
+    const alice = await signUpViaOtp(db, 'alice@example.com');
+    const bob = await signUpViaOtp(db, 'bob@example.com');
+
+    // Alice blocks Bob -> GET /privacy returns blockedUsers with @username
+    const blockRes = await app.request(
+      `http://localhost/api/v1/privacy/block/${bob.userId}`,
+      { method: 'POST', headers: { Origin: 'http://localhost', Cookie: alice.cookie } },
+      env,
+    );
+    expect(blockRes.status).toBe(200);
+
+    const privRes = await app.request(
+      'http://localhost/api/v1/privacy',
+      { headers: { Cookie: alice.cookie } },
+      env,
+    );
+    expect(privRes.status).toBe(200);
+    const priv = (await privRes.json()) as {
+      blockedUsers: Array<{ id: string; username: string | null }>;
+    };
+    expect(priv.blockedUsers).toHaveLength(1);
+    expect(priv.blockedUsers[0]?.id).toBe(bob.userId);
+    expect(priv.blockedUsers[0]?.username).toBe(bob.username);
+
+    // Unblock and set allowGroupInvites = 'friends' for Bob
+    await app.request(
+      `http://localhost/api/v1/privacy/block/${bob.userId}`,
+      { method: 'DELETE', headers: { Origin: 'http://localhost', Cookie: alice.cookie } },
+      env,
+    );
+    await app.request(
+      'http://localhost/api/v1/privacy',
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: bob.cookie,
+        },
+        body: JSON.stringify({
+          profileVisibility: 'friends',
+          allowFriendRequests: 'everyone',
+          allowGroupInvites: 'friends',
+        }),
+      },
+      env,
+    );
+
+    const gRes = await app.request(
+      'http://localhost/api/v1/groups',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: alice.cookie,
+        },
+        body: JSON.stringify({ name: 'Arkadaş Grubu', description: '' }),
+      },
+      env,
+    );
+    const { id: groupId } = (await gRes.json()) as { id: string };
+    const invRes = await app.request(
+      'http://localhost/api/v1/invites',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: alice.cookie,
+        },
+        body: JSON.stringify({ type: 'group', groupId }),
+      },
+      env,
+    );
+    const { token } = (await invRes.json()) as { token: string };
+
+    // Bob is NOT Alice's friend yet -> 403
+    const nonFriendJoin = await app.request(
+      `http://localhost/api/v1/invites/${token}/respond`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: bob.cookie,
+        },
+        body: JSON.stringify({ action: 'accept' }),
+      },
+      env,
+    );
+    expect(nonFriendJoin.status).toBe(403);
+
+    // PATCH /profile timezone syncs to notification_preferences
+    await app.request(
+      'http://localhost/api/v1/profile',
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: alice.cookie,
+        },
+        body: JSON.stringify({ timezone: 'Europe/London' }),
+      },
+      env,
+    );
+    const prefRes = await app.request(
+      'http://localhost/api/v1/notifications/preferences',
+      { headers: { Cookie: alice.cookie } },
+      env,
+    );
+    const prefBody = (await prefRes.json()) as { preferences: { timezone: string } };
+    expect(prefBody.preferences.timezone).toBe('Europe/London');
+  });
+
+  it('allows resetting existing password via OTP, returns blocking groups on 409 DELETE, and deduplicates backup re-import', async () => {
+    const db = createSqliteD1();
+    const env = makeEnv(db);
+    const owner = await signUpViaOtp(db, 'pw@example.com');
+    const member = await signUpViaOtp(db, 'pw2@example.com');
+
+    // Set initial password
+    const set1 = await app.request(
+      'http://localhost/api/v1/auth/password/set',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ newPassword: 'password123' }),
+      },
+      env,
+    );
+    expect(set1.status).toBe(200);
+
+    // Reset password via OTP without knowing currentPassword
+    const otpReq = await app.request(
+      'http://localhost/api/v1/auth/otp/request',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'http://localhost' },
+        body: JSON.stringify({ email: 'pw@example.com', purpose: 'login' }),
+      },
+      env,
+    );
+    const { devCode } = (await otpReq.json()) as { devCode: string };
+    const set2 = await app.request(
+      'http://localhost/api/v1/auth/password/set',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ newPassword: 'newpassword456', otpCode: devCode }),
+      },
+      env,
+    );
+    expect(set2.status).toBe(200);
+
+    // Create multi-member group and verify DELETE /account returns 409 with details.groups
+    const gRes = await app.request(
+      'http://localhost/api/v1/groups',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ name: 'Devir Grubu', description: '' }),
+      },
+      env,
+    );
+    const { id: groupId } = (await gRes.json()) as { id: string };
+    const invRes = await app.request(
+      'http://localhost/api/v1/invites',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ type: 'group', groupId }),
+      },
+      env,
+    );
+    const { token } = (await invRes.json()) as { token: string };
+    await app.request(
+      `http://localhost/api/v1/invites/${token}/respond`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: member.cookie,
+        },
+        body: JSON.stringify({ action: 'accept' }),
+      },
+      env,
+    );
+
+    const delRes = await app.request(
+      'http://localhost/api/v1/auth/account',
+      {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ password: 'newpassword456' }),
+      },
+      env,
+    );
+    expect(delRes.status).toBe(409);
+    const delBody = (await delRes.json()) as {
+      error: { code: string; details?: { groups?: Array<{ id: string; name: string }> } };
+    };
+    expect(delBody.error.code).toBe('TRANSFER_REQUIRED');
+    expect(delBody.error.details?.groups?.[0]?.name).toBe('Devir Grubu');
+
+    // Re-importing the same guest backup twice does not duplicate habits and saves weekStart=0
+    const backupPayload = {
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      preferences: { weekStart: 0 },
+      habits: [
+        {
+          id: 'guest-h-1',
+          userId: 'guest-local',
+          name: 'Kitap',
+          tracking: 'check',
+          direction: 'at_least',
+          unit: '',
+          target: 1,
+          schedule: { type: 'daily' },
+          reminderTime: null,
+          startDate: '2026-04-01',
+          paused: false,
+          archivedAt: null,
+          versions: [],
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+      checkins: [],
+    };
+    const imp1 = await app.request(
+      'http://localhost/api/v1/backup/import',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({
+          ...backupPayload,
+          habits: [{ ...backupPayload.habits[0], id: 'g1' }],
+        }),
+      },
+      env,
+    );
+    expect(((await imp1.json()) as { importedHabits: number }).importedHabits).toBe(1);
+
+    const imp2 = await app.request(
+      'http://localhost/api/v1/backup/import',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost',
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({
+          ...backupPayload,
+          habits: [{ ...backupPayload.habits[0], id: 'g2' }],
+        }),
+      },
+      env,
+    );
+    expect(((await imp2.json()) as { importedHabits: number }).importedHabits).toBe(0);
+
+    const meRes = await app.request(
+      'http://localhost/api/v1/auth/me',
+      { headers: { Cookie: owner.cookie } },
+      env,
+    );
+    expect(((await meRes.json()) as { user: { weekStart: number } }).user.weekStart).toBe(0);
+  });
 });

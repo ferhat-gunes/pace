@@ -1,5 +1,9 @@
+import { ThemeProvider } from '@/app/ThemeProvider';
 import { ConfirmationDialog, NumericStepper, ProgressRing } from '@/components/ui';
+import { useAuthStore } from '@/features/auth/authStore';
 import { HabitCard } from '@/features/habits/HabitCard';
+import { useHabitStore } from '@/features/habits/store';
+import { ProfilePage } from '@/features/settings/ProfilePage';
 import type { Habit } from '@shared/schemas';
 import {
   RouterProvider,
@@ -23,11 +27,25 @@ function renderWithRouter(ui: React.ReactNode) {
     path: '/habits/$habitId',
     component: () => null,
   });
+  const stubPaths = [
+    '/auth',
+    '/settings/account',
+    '/settings/privacy',
+    '/settings/data',
+    '/settings/notifications',
+  ] as const;
+  const stubs = stubPaths.map((p) =>
+    createRoute({ getParentRoute: () => rootRoute, path: p, component: () => null }),
+  );
   const router = createRouter({
-    routeTree: rootRoute.addChildren([indexRoute, detailRoute]),
+    routeTree: rootRoute.addChildren([indexRoute, detailRoute, ...stubs]),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
-  return render(<RouterProvider router={router} />);
+  return render(
+    <ThemeProvider>
+      <RouterProvider router={router} />
+    </ThemeProvider>,
+  );
 }
 
 describe('UI primitives', () => {
@@ -145,5 +163,50 @@ describe('HabitCard', () => {
     const resetBtn = await screen.findByRole('button', { name: 'Sıfırla' });
     fireEvent.click(resetBtn);
     expect(onReset).toHaveBeenCalledWith('h-test');
+  });
+});
+
+describe('ProfilePage', () => {
+  it('renders guest mode with inline preferences, single data link, and no button-in-link', async () => {
+    useAuthStore.setState({ initialized: true, user: null, pushEnabled: false, unreadCount: 0 });
+    useHabitStore.setState({ habits: [], weekStart: 1, pendingCount: 0 });
+
+    const { container } = renderWithRouter(<ProfilePage />);
+
+    expect(await screen.findByText('Misafir Modu')).toBeInTheDocument();
+    expect(screen.getByText('Tema')).toBeInTheDocument();
+    expect(screen.getByText('Haftanın İlk Günü')).toBeInTheDocument();
+    expect(screen.getByText('Veri ve Yedekleme')).toBeInTheDocument();
+    expect(screen.queryByText('Hesap ve Güvenlik')).not.toBeInTheDocument();
+    expect(screen.queryByText('30 Günlük')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('a button')).toHaveLength(0);
+  });
+
+  it('renders authenticated mode with initials, @username copy, and consolidated links', async () => {
+    useAuthStore.setState({
+      initialized: true,
+      user: {
+        id: 'u1',
+        email: 'ali@example.com',
+        username: 'ali_pace',
+        usernameChangedAt: null,
+        displayName: 'Ali Yılmaz',
+        weekStart: 1,
+        timezone: 'Europe/Istanbul',
+        hasPassword: false,
+      },
+      pushEnabled: false,
+      unreadCount: 0,
+    });
+
+    renderWithRouter(<ProfilePage />);
+
+    expect(await screen.findByText('AL')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /@ali_pace/i })).toBeInTheDocument();
+    expect(screen.getByText('Hesap ve Güvenlik')).toBeInTheDocument();
+    expect(screen.getByText('Gizlilik ve Sosyal')).toBeInTheDocument();
+    expect(screen.getByText('Eşitleme ve Veri')).toBeInTheDocument();
+    expect(screen.queryByText('Bildirimler ve Hatırlatmalar')).not.toBeInTheDocument();
+    expect(screen.queryByText('30 Günlük')).not.toBeInTheDocument();
   });
 });

@@ -32,7 +32,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(
           id={inputId}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={error ? errorId : hint ? hintId : undefined}
-          className={`h-[48px] w-full rounded-[var(--radius-md)] border bg-[var(--surface-subtle)] px-3.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors ${
+          className={`h-[48px] w-full rounded-[var(--radius-md)] border bg-[var(--surface-subtle)] px-3.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-60 disabled:bg-[var(--surface-card)] ${
             error
               ? 'border-[var(--status-danger)]'
               : 'border-[var(--border-control)] focus:border-[var(--accent-primary)]'
@@ -80,7 +80,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={inputId}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={error ? errorId : undefined}
-          className={`min-h-[92px] w-full rounded-[var(--radius-md)] border bg-[var(--surface-subtle)] p-3.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] ${
+          className={`min-h-[92px] w-full rounded-[var(--radius-md)] border bg-[var(--surface-subtle)] p-3.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-60 disabled:bg-[var(--surface-card)] ${
             error
               ? 'border-[var(--status-danger)]'
               : 'border-[var(--border-control)] focus:border-[var(--accent-primary)]'

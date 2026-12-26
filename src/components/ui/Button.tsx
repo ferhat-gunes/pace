@@ -29,6 +29,14 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   lg: 'min-h-[50px] px-6 text-[15px] rounded-[var(--radius-pill)] gap-2',
 };
 
+export function buttonClasses(
+  variant: ButtonVariant = 'primary',
+  size: ButtonSize = 'md',
+  className = '',
+) {
+  return `pressable inline-flex items-center justify-center font-semibold cursor-pointer select-none disabled:opacity-48 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`;
+}
+
 export function iconButtonClasses(variant: ButtonVariant = 'ghost', className = '') {
   return `pressable inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[var(--radius-pill)] cursor-pointer select-none disabled:opacity-48 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${className}`;
 }
@@ -48,7 +56,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`pressable inline-flex items-center justify-center font-semibold cursor-pointer select-none disabled:opacity-48 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={buttonClasses(variant, size, className)}
       {...rest}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

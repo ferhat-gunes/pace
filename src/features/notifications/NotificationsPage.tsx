@@ -9,8 +9,8 @@ import {
 import { useAuthStore } from '@/features/auth/authStore';
 import { ApiClientError, type NotificationItem, notificationsApi } from '@/lib/api';
 import { localDateIso } from '@shared/domain';
-import { useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, Bell, CheckCheck, Sparkles, UserPlus, Users } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ArrowLeft, Bell, CheckCheck, Settings, Sparkles, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -39,6 +39,7 @@ function formatLocalTime(createdAt: string): string {
 export function NotificationsPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
+  const pushEnabled = useAuthStore((s) => s.pushEnabled);
   const clearUnread = useAuthStore((s) => s.clearUnread);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -85,12 +86,23 @@ export function NotificationsPage() {
           </IconButton>
           <h1 className="text-[20px] font-bold text-[var(--text-primary)]">Bildirimler</h1>
         </div>
-        {items.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => void handleReadAll()}>
-            <CheckCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>Tümünü Okundu İşaretle</span>
-          </Button>
-        )}
+        <div className="flex items-center gap-1">
+          {items.length > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => void handleReadAll()}>
+              <CheckCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Tümünü Okundu İşaretle</span>
+            </Button>
+          )}
+          {pushEnabled && (
+            <Link
+              to="/settings/notifications"
+              aria-label="Bildirim ayarları"
+              className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[var(--radius-pill)] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <Settings className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -101,7 +113,7 @@ export function NotificationsPage() {
         <EmptyState
           icon={<Bell className="h-6 w-6" aria-hidden="true" />}
           title="Şimdilik yeni bir bildirimin yok."
-          description="Günlük hatırlatmaların, arkadaşlık isteklerin ve grup teşviklerin burada gruplanır."
+          description="Arkadaşlık isteklerin, grup davetlerin ve teşviklerin burada listelenir."
         />
       ) : (
         <div className="flex flex-col gap-5">

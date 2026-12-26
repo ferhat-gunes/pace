@@ -1,50 +1,92 @@
 import {
   Button,
+  ErrorState,
   InlineBanner,
   SegmentedControl,
   SkeletonLoader,
   SurfaceCard,
+  buttonClasses,
 } from '@/components/ui';
 import { useAuthStore } from '@/features/auth/authStore';
 import { ApiClientError, socialApi } from '@/lib/api';
-import { useEffect, useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { SettingsHeader } from './SettingsHeader';
+
+interface BlockedUserItem {
+  id: string;
+  username: string | null;
+  displayName: string;
+}
 
 export function PrivacySettingsPage() {
   const user = useAuthStore((s) => s.user);
   const authInitialized = useAuthStore((s) => s.initialized);
   const [loading, setLoading] = useState(Boolean(user));
-  const [saving, setSaving] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [profileVisibility, setProfileVisibility] = useState<'friends' | 'private'>('friends');
   const [allowFriendRequests, setAllowFriendRequests] = useState<'everyone' | 'nobody'>('everyone');
   const [allowGroupInvites, setAllowGroupInvites] = useState<'everyone' | 'friends' | 'nobody'>(
     'everyone',
   );
-  const [blocked, setBlocked] = useState<string[]>([]);
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUserItem[]>([]);
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadPrivacy = useCallback(async () => {
     if (!authInitialized || !user) {
       setLoading(false);
       return;
     }
     setLoading(true);
-    socialApi
-      .getPrivacy()
-      .then((res) => {
-        setProfileVisibility(res.profileVisibility);
-        setAllowFriendRequests(res.allowFriendRequests);
-        setAllowGroupInvites(res.allowGroupInvites);
-        setBlocked(res.blockedUserIds);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    setFetchError(null);
+    try {
+      const res = await socialApi.getPrivacy();
+      setProfileVisibility(res.profileVisibility);
+      setAllowFriendRequests(res.allowFriendRequests);
+      setAllowGroupInvites(res.allowGroupInvites);
+      setBlockedUsers(
+        res.blockedUsers ??
+          res.blockedUserIds.map((id) => ({ id, username: null, displayName: '' })),
+      );
+    } catch (err) {
+      setFetchError(err instanceof ApiClientError ? err.message : 'Gizlilik ayarları yüklenemedi.');
+    } finally {
+      setLoading(false);
+    }
   }, [authInitialized, user]);
+
+  useEffect(() => {
+    void loadPrivacy();
+  }, [loadPrivacy]);
+
+  const updateSetting = async (patch: {
+    allowFriendRequests?: 'everyone' | 'nobody';
+    allowGroupInvites?: 'everyone' | 'friends' | 'nobody';
+  }) => {
+    const prevFriend = allowFriendRequests;
+    const prevGroup = allowGroupInvites;
+    if (patch.allowFriendRequests) setAllowFriendRequests(patch.allowFriendRequests);
+    if (patch.allowGroupInvites) setAllowGroupInvites(patch.allowGroupInvites);
+
+    try {
+      await socialApi.updatePrivacy({
+        profileVisibility,
+        allowFriendRequests: patch.allowFriendRequests ?? allowFriendRequests,
+        allowGroupInvites: patch.allowGroupInvites ?? allowGroupInvites,
+      });
+      toast.success('Gizlilik tercihi güncellendi.');
+    } catch (err) {
+      setAllowFriendRequests(prevFriend);
+      setAllowGroupInvites(prevGroup);
+      toast.error(err instanceof ApiClientError ? err.message : 'Tercih kaydedilemedi.');
+    }
+  };
 
   if (!authInitialized || loading) {
     return (
-      <div className="mx-auto flex max-w-[560px] flex-col gap-5">
-        <SettingsHeader title="Gizlilik ve Engellenenler" />
+      <div className="mx-auto flex max-w-[600px] flex-col gap-5">
+        <SettingsHeader title="Gizlilik ve Sosyal" />
         <SkeletonLoader count={2} />
       </div>
     );
@@ -52,44 +94,53 @@ export function PrivacySettingsPage() {
 
   if (!user) {
     return (
-      <div className="mx-auto flex max-w-[560px] flex-col gap-5">
-        <SettingsHeader title="Gizlilik ve Engellenenler" />
-        <InlineBanner tone="info">
-          Gizlilik ayarları bulut hesabınla oturum açtığında yönetilir.
+      <div className="mx-auto flex max-w-[600px] flex-col gap-5">
+        <SettingsHeader title="Gizlilik ve Sosyal" />
+        <InlineBanner
+          tone="info"
+          action={
+            <Link to="/auth" className={buttonClasses('primary', 'sm')}>
+              Giriş Yap
+            </Link>
+          }
+        >
+          Gizlilik ve sosyal izinler bulut hesabınla oturum açtığında yönetilir.
         </InlineBanner>
       </div>
     );
   }
 
+  if (fetchError) {
+    return (
+      <div className="mx-auto flex max-w-[600px] flex-col gap-5">
+        <SettingsHeader title="Gizlilik ve Sosyal" />
+        <ErrorState message={fetchError} onRetry={() => void loadPrivacy()} />
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto flex max-w-[560px] flex-col gap-5">
-      <SettingsHeader title="Gizlilik ve Engellenenler" />
+    <div className="mx-auto flex max-w-[600px] flex-col gap-5">
+      <SettingsHeader title="Gizlilik ve Sosyal" />
+
       <SurfaceCard padding="lg" className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-            Profil Görünürlüğü
-          </span>
-          <SegmentedControl<'friends' | 'private'>
-            ariaLabel="Profil görünürlüğü"
-            fullWidth
-            value={profileVisibility}
-            onChange={setProfileVisibility}
-            options={[
-              { value: 'friends', label: 'Arkadaşlar' },
-              { value: 'private', label: 'Yalnızca Ben' },
-            ]}
-          />
-        </div>
+        <p className="text-[13px] text-[var(--text-secondary)]">
+          Bireysel alışkanlıkların hiçbir zaman başkalarıyla paylaşılmaz; yalnızca ortak gruplardaki
+          katılımın görünür.
+        </p>
 
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+          <span
+            id="privacy-friends-label"
+            className="text-[14px] font-semibold text-[var(--text-primary)]"
+          >
             Arkadaşlık İstekleri
           </span>
           <SegmentedControl<'everyone' | 'nobody'>
-            ariaLabel="Arkadaşlık istekleri"
+            ariaLabelledBy="privacy-friends-label"
             fullWidth
             value={allowFriendRequests}
-            onChange={setAllowFriendRequests}
+            onChange={(val) => void updateSetting({ allowFriendRequests: val })}
             options={[
               { value: 'everyone', label: 'Herkes' },
               { value: 'nobody', label: 'Kimse' },
@@ -98,14 +149,17 @@ export function PrivacySettingsPage() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+          <span
+            id="privacy-groups-label"
+            className="text-[14px] font-semibold text-[var(--text-primary)]"
+          >
             Grup Davetleri
           </span>
           <SegmentedControl<'everyone' | 'friends' | 'nobody'>
-            ariaLabel="Grup davetleri"
+            ariaLabelledBy="privacy-groups-label"
             fullWidth
             value={allowGroupInvites}
-            onChange={setAllowGroupInvites}
+            onChange={(val) => void updateSetting({ allowGroupInvites: val })}
             options={[
               { value: 'everyone', label: 'Herkes' },
               { value: 'friends', label: 'Arkadaşlar' },
@@ -113,57 +167,51 @@ export function PrivacySettingsPage() {
             ]}
           />
         </div>
+      </SurfaceCard>
 
-        <Button
-          loading={saving}
-          onClick={async () => {
-            setSaving(true);
-            try {
-              await socialApi.updatePrivacy({
-                profileVisibility,
-                allowFriendRequests,
-                allowGroupInvites,
-              });
-              toast.success('Gizlilik tercihleri güncellendi.');
-            } catch (err) {
-              toast.error(err instanceof ApiClientError ? err.message : 'Tercihler kaydedilemedi.');
-            } finally {
-              setSaving(false);
-            }
-          }}
-        >
-          Kaydet
-        </Button>
-
-        {blocked.length > 0 && (
-          <div className="border-t border-[var(--border-subtle)] pt-3">
-            <h2 className="text-[13px] font-semibold text-[var(--text-secondary)]">
-              Engellenen Kullanıcılar ({blocked.length})
-            </h2>
-            <div className="mt-2 flex flex-col gap-2">
-              {blocked.map((id) => (
-                <div key={id} className="flex items-center justify-between text-[13px]">
-                  <span className="font-mono-num text-[var(--text-muted)]">{id.slice(0, 8)}</span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={async () => {
-                      try {
-                        await socialApi.unblockUser(id);
-                        setBlocked((prev) => prev.filter((b) => b !== id));
-                        toast.success('Engel kaldırıldı.');
-                      } catch (err) {
-                        toast.error(
-                          err instanceof ApiClientError ? err.message : 'Engel kaldırılamadı.',
-                        );
-                      }
-                    }}
-                  >
-                    Engeli Kaldır
-                  </Button>
+      <SurfaceCard padding="lg" className="flex flex-col gap-3">
+        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+          Engellenen Kullanıcılar ({blockedUsers.length})
+        </h2>
+        {blockedUsers.length === 0 ? (
+          <p className="text-[13px] text-[var(--text-muted)]">Engellediğin kullanıcı yok.</p>
+        ) : (
+          <div className="flex flex-col divide-y divide-[var(--border-subtle)]">
+            {blockedUsers.map((b) => (
+              <div key={b.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="truncate text-[14px] font-semibold text-[var(--text-primary)]">
+                    {b.displayName || (b.username ? `@${b.username}` : 'Kullanıcı')}
+                  </div>
+                  {b.username && (
+                    <div className="truncate text-[12px] text-[var(--text-muted)]">
+                      @{b.username}
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  loading={unblockingId === b.id}
+                  onClick={async () => {
+                    setUnblockingId(b.id);
+                    try {
+                      await socialApi.unblockUser(b.id);
+                      setBlockedUsers((prev) => prev.filter((item) => item.id !== b.id));
+                      toast.success('Engel kaldırıldı.');
+                    } catch (err) {
+                      toast.error(
+                        err instanceof ApiClientError ? err.message : 'Engel kaldırılamadı.',
+                      );
+                    } finally {
+                      setUnblockingId(null);
+                    }
+                  }}
+                >
+                  Engeli Kaldır
+                </Button>
+              </div>
+            ))}
           </div>
         )}
       </SurfaceCard>

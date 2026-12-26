@@ -13,6 +13,7 @@ export interface PaceMeta {
   key: 'app';
   onboardingCompleted: boolean;
   weekStart: 0 | 1;
+  lastSyncedAt?: string | null;
 }
 
 interface PaceDBSchema extends DBSchema {
@@ -250,13 +251,18 @@ export async function replaceAllData(
   habits: Habit[],
   checkins: Checkin[],
   weekStart: 0 | 1,
-  options: { onboardingCompleted?: boolean; clearPending?: boolean } = {},
+  options: {
+    onboardingCompleted?: boolean;
+    clearPending?: boolean;
+    lastSyncedAt?: string | null;
+  } = {},
 ): Promise<void> {
   const db = await getPaceDb();
   const stores = options.clearPending
     ? (['meta', 'habits', 'checkins', 'pending_mutations'] as const)
     : (['meta', 'habits', 'checkins'] as const);
   const tx = db.transaction([...stores], 'readwrite');
+  const existingMeta = await tx.objectStore('meta').get('app');
   await tx.objectStore('habits').clear();
   await tx.objectStore('checkins').clear();
   if (options.clearPending) {
@@ -268,6 +274,10 @@ export async function replaceAllData(
     key: 'app',
     onboardingCompleted: options.onboardingCompleted ?? true,
     weekStart,
+    lastSyncedAt:
+      options.lastSyncedAt !== undefined
+        ? options.lastSyncedAt
+        : (existingMeta?.lastSyncedAt ?? null),
   });
   await tx.done;
 }

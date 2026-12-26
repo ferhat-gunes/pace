@@ -12,46 +12,45 @@ interface InlineBannerProps {
   role?: 'status' | 'alert';
 }
 
-const TONE_MAP: Record<BannerTone, { border: string; bg: string; icon: typeof Info }> = {
+const TONE_MAP: Record<
+  BannerTone,
+  { border: string; bg: string; iconColor: string; icon: typeof Info }
+> = {
   info: {
     border: 'border-[var(--border-strong)]',
     bg: 'bg-[var(--surface-card)]',
+    iconColor: 'text-[var(--text-secondary)]',
     icon: Info,
   },
   warning: {
     border: 'border-[var(--status-warning)]',
     bg: 'bg-[var(--surface-card)]',
+    iconColor: 'text-[var(--status-warning)]',
     icon: AlertTriangle,
   },
   danger: {
     border: 'border-[var(--status-danger)]',
     bg: 'bg-[var(--surface-card)]',
+    iconColor: 'text-[var(--status-danger-text)]',
     icon: AlertTriangle,
   },
   success: {
     border: 'border-[var(--status-success)]',
     bg: 'bg-[var(--accent-primary-soft)]',
+    iconColor: 'text-[var(--status-success)]',
     icon: CheckCircle2,
   },
 };
 
-export function InlineBanner({
-  tone = 'info',
-  children,
-  action,
-  role = 'status',
-}: InlineBannerProps) {
-  const { border, bg, icon: ToneIcon } = TONE_MAP[tone];
+export function InlineBanner({ tone = 'info', children, action, role }: InlineBannerProps) {
+  const { border, bg, iconColor, icon: ToneIcon } = TONE_MAP[tone];
   return (
     <div
       role={role}
       className={`tab-enter flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border px-4 py-3 text-[13px] text-[var(--text-primary)] ${border} ${bg}`}
     >
       <div className="flex items-start gap-2.5">
-        <ToneIcon
-          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-secondary)]"
-          aria-hidden="true"
-        />
+        <ToneIcon className={`mt-0.5 h-4 w-4 shrink-0 ${iconColor}`} aria-hidden="true" />
         <div className="leading-snug">{children}</div>
       </div>
       {action && <div className="shrink-0">{action}</div>}

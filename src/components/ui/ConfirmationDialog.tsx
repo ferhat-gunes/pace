@@ -25,7 +25,13 @@ export function ConfirmationDialog({
   onConfirm,
 }: ConfirmationDialogProps) {
   return (
-    <SheetModal open={open} onOpenChange={onOpenChange} title={title} description={description}>
+    <SheetModal
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      preventClose={busy}
+    >
       <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="secondary" autoFocus disabled={busy} onClick={() => onOpenChange(false)}>
           {cancelLabel}

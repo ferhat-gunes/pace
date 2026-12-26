@@ -2,6 +2,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { SyncStatusDot, iconButtonClasses } from '@/components/ui';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useHabitStore } from '@/features/habits/store';
+import { initPwaListeners } from '@/lib/pwa';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { BarChart3, Bell, CalendarCheck2, ListChecks, Plus, User, Users } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -28,6 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const unreadCount = useAuthStore((s) => s.unreadCount);
 
   useEffect(() => {
+    initPwaListeners();
     const updateSW = registerSW({
       immediate: true,
       onNeedRefresh() {
@@ -62,18 +64,26 @@ export function AppShell({ children }: { children: ReactNode }) {
         await refreshUnread();
       }
     };
+    const onOffline = () => {
+      useHabitStore.setState({ syncState: 'offline' });
+    };
     const onVisible = async () => {
       if (document.visibilityState === 'visible') {
-        await flushPendingQueue();
-        await refreshUnread();
+        const u = await checkSession();
+        if (u) {
+          await flushPendingQueue();
+          await refreshUnread();
+        }
       }
     };
 
     window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [hydrate, checkSession, flushPendingQueue, syncFromServer, refreshUnread]);
@@ -166,7 +176,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }`}
               >
                 <span className="relative inline-flex">
-                  <Bell className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  <Bell
+                    className={`h-5 w-5 transition-transform duration-150 ${
+                      pathname === '/notifications' ? 'scale-105' : ''
+                    }`}
+                    strokeWidth={pathname === '/notifications' ? 2.25 : 1.75}
+                    aria-hidden="true"
+                  />
                   {unreadCount > 0 && (
                     <span
                       aria-label={`${unreadCount} okunmamış bildirim`}
@@ -187,7 +203,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                     : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <User className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                <User
+                  className={`h-5 w-5 transition-transform duration-150 ${
+                    pathname === '/profile' || pathname.startsWith('/settings') ? 'scale-105' : ''
+                  }`}
+                  strokeWidth={
+                    pathname === '/profile' || pathname.startsWith('/settings') ? 2.25 : 1.75
+                  }
+                  aria-hidden="true"
+                />
                 <span>Profil ve Ayarlar</span>
               </Link>
             </div>
@@ -218,12 +242,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Link>
                 <Link
                   to="/profile"
-                  aria-label="Profil ve ayarlar"
-                  className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[var(--radius-pill)]"
+                  aria-label="Profil ve Ayarlar"
+                  className="pressable inline-flex h-[44px] w-[44px] items-center justify-center rounded-[var(--radius-pill)]"
                 >
                   <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary-soft)] text-[13px] font-bold text-[var(--accent-primary)]">
-                    {user?.username ? (
-                      user.username.slice(0, 2).toUpperCase()
+                    {user ? (
+                      (user.displayName || user.username || user.email).slice(0, 2).toUpperCase()
                     ) : (
                       <User className="h-4 w-4" aria-hidden="true" />
                     )}
@@ -236,7 +260,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <main
             id="main-content"
             className={`mx-auto w-full max-w-[920px] flex-1 px-5 py-4 ${
-              !hideChrome ? 'pb-28 lg:py-8 lg:pb-12' : 'py-6'
+              isPrimaryTab
+                ? 'pb-28 lg:py-8 lg:pb-12'
+                : !hideChrome
+                  ? 'pb-10 lg:py-8 lg:pb-12'
+                  : 'py-6'
             }`}
           >
             <div key={pathname} className={tabTransitionClass}>
