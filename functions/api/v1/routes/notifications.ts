@@ -1,35 +1,75 @@
-import { zValidator } from '@hono/zod-validator';
 import { timeHHMMSchema } from '@shared/schemas';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, isNull } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { notificationPreferences, notifications, pushSubscriptions } from '../../../db/schema';
-import { requireAuth } from '../middleware';
+import { requireAuth, safeJsonParse, validateJson } from '../middleware';
 import { type AppBindings, apiError } from '../types';
 
 export const notificationsRoutes = new Hono<AppBindings>();
 notificationsRoutes.use('*', requireAuth);
 
+function decodeBase64UrlLength(input: string): { len: number; firstByte: number | null } | null {
+  try {
+    const padded = input.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (padded.length % 4)) % 4;
+    const raw = atob(padded + '='.repeat(padLen));
+    return { len: raw.length, firstByte: raw.length > 0 ? raw.charCodeAt(0) : null };
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedPushEndpoint(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host.endsWith('.local') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      host.startsWith('169.254.')
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 notificationsRoutes.get('/', async (c) => {
   const user = c.get('user');
   if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
   const db = drizzle(c.env.DB);
-  const rows = await db
-    .select()
-    .from(notifications)
-    .where(eq(notifications.userId, user.id))
-    .orderBy(desc(notifications.createdAt))
-    .limit(60);
+  const [rows, unreadRow] = await Promise.all([
+    db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, user.id))
+      .orderBy(desc(notifications.createdAt))
+      .limit(60),
+    db
+      .select({ value: count() })
+      .from(notifications)
+      .where(and(eq(notifications.userId, user.id), isNull(notifications.readAt)))
+      .get(),
+  ]);
 
-  const unreadCount = rows.filter((r) => !r.readAt).length;
+  const unreadCount = unreadRow?.value ?? 0;
 
   return c.json({
     unreadCount,
     notifications: rows.map((r) => ({
       id: r.id,
       type: r.type,
-      payload: JSON.parse(r.payloadJson || '{}') as Record<string, unknown>,
+      payload: safeJsonParse<Record<string, unknown>>(r.payloadJson, {}),
       readAt: r.readAt,
       createdAt: r.createdAt,
     })),
@@ -77,7 +117,7 @@ const prefsSchema = z.object({
   socialEnabled: z.boolean().optional(),
 });
 
-notificationsRoutes.patch('/preferences', zValidator('json', prefsSchema), async (c) => {
+notificationsRoutes.patch('/preferences', validateJson(prefsSchema), async (c) => {
   const user = c.get('user');
   if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
   const body = c.req.valid('json');
@@ -126,14 +166,23 @@ notificationsRoutes.get('/push/public-key', (c) => {
 });
 
 const pushSubSchema = z.object({
-  endpoint: z.string().url(),
+  endpoint: z
+    .string()
+    .url()
+    .refine(isAllowedPushEndpoint, 'Geçerli bir HTTPS push endpoint adresi gerekli.'),
   keys: z.object({
-    p256dh: z.string().min(1),
-    auth: z.string().min(1),
+    p256dh: z.string().refine((val) => {
+      const dec = decodeBase64UrlLength(val);
+      return dec !== null && dec.len === 65 && dec.firstByte === 0x04;
+    }, 'Geçersiz p256dh anahtarı.'),
+    auth: z.string().refine((val) => {
+      const dec = decodeBase64UrlLength(val);
+      return dec !== null && dec.len === 16;
+    }, 'Geçersiz auth anahtarı.'),
   }),
 });
 
-notificationsRoutes.post('/push/subscribe', zValidator('json', pushSubSchema), async (c) => {
+notificationsRoutes.post('/push/subscribe', validateJson(pushSubSchema), async (c) => {
   const user = c.get('user');
   if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
   const body = c.req.valid('json');
@@ -168,13 +217,13 @@ notificationsRoutes.post('/push/subscribe', zValidator('json', pushSubSchema), a
 
 const unsubSchema = z.object({ endpoint: z.string().url() });
 
-notificationsRoutes.delete('/push/subscribe', zValidator('json', unsubSchema), async (c) => {
+notificationsRoutes.delete('/push/subscribe', validateJson(unsubSchema), async (c) => {
   const user = c.get('user');
   if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
   const { endpoint } = c.req.valid('json');
   const db = drizzle(c.env.DB);
   await db
     .delete(pushSubscriptions)
-    .where(and(eq(pushSubscriptions.userId, user.id), eq(pushSubscriptions.endpoint, endpoint)));
+    .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, user.id)));
   return c.json({ ok: true });
 });

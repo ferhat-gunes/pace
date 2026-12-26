@@ -3,12 +3,25 @@ import { integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlit
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
   email: text('email').notNull().unique(),
-  username: text('username'),
+  username: text('username').unique(),
+  usernameChangedAt: text('username_changed_at'),
+  hasPassword: integer('has_password').notNull().default(1),
   displayName: text('display_name').notNull().default(''),
   weekStart: integer('week_start').notNull().default(1),
   timezone: text('timezone').notNull().default('Europe/Istanbul'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
+});
+
+export const authOtps = sqliteTable('auth_otps', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull(),
+  codeHash: text('code_hash').notNull(),
+  purpose: text('purpose').notNull().default('login'),
+  attempts: integer('attempts').notNull().default(0),
+  expiresAt: text('expires_at').notNull(),
+  usedAt: text('used_at'),
+  createdAt: text('created_at').notNull(),
 });
 
 export const credentials = sqliteTable('credentials', {
@@ -94,6 +107,12 @@ export const habits = sqliteTable('habits', {
   startDate: text('start_date').notNull(),
   paused: integer('paused').notNull().default(0),
   archivedAt: text('archived_at'),
+  progressionJson: text('progression_json'),
+  birikenEnabled: integer('biriken_enabled').notNull().default(0),
+  birikenCapMult: real('biriken_cap_mult').notNull().default(2),
+  birikenResetAt: text('biriken_reset_at'),
+  templateHabitId: text('template_habit_id'),
+  joinedDate: text('joined_date'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });

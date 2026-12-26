@@ -1,4 +1,5 @@
 import type {
+  AuthUser,
   Checkin,
   CreateGroupInput,
   CreateHabitInput,
@@ -8,29 +9,18 @@ import type {
   PaceBackup,
   PrivacySettings,
   ReactionInput,
-  RecoverPasswordInput,
-  RegisterInput,
   UpdateHabitInput,
   UpsertCheckinInput,
 } from '@shared/schemas';
 
-export interface AuthUser {
-  id: string;
-  email: string;
-  username: string | null;
-  displayName: string;
-  weekStart: 0 | 1;
-  timezone: string;
-}
+export type { AuthUser };
 
 export class ApiClientError extends Error {
   status: number;
   code: string;
   details?: unknown;
-
   constructor(status: number, code: string, message: string, details?: unknown) {
     super(message);
-    this.name = 'ApiClientError';
     this.status = status;
     this.code = code;
     this.details = details;
@@ -38,38 +28,42 @@ export class ApiClientError extends Error {
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  if (init.body && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
+  const timeoutSignal = AbortSignal.timeout(15_000);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
 
-  const res = await fetch(`/api/v1${path}`, {
-    ...init,
-    headers,
+  const response = await fetch(`/api/v1${path}`, {
     credentials: 'include',
+    ...init,
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init.headers ?? {}),
+    },
   });
 
-  const text = await res.text();
-  let parsed: Record<string, unknown> | null = null;
-  try {
-    parsed = text ? (JSON.parse(text) as Record<string, unknown>) : null;
-  } catch {
-    parsed = null;
+  const text = await response.text();
+  let parsed: unknown = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
   }
 
-  if (!res.ok) {
-    const errObj = parsed?.error as
-      | { code?: string; message?: string; details?: unknown }
-      | undefined;
+  if (!response.ok) {
+    const errObj = (
+      parsed as { error?: { code?: string; message?: string; details?: unknown } } | null
+    )?.error;
     throw new ApiClientError(
-      res.status,
-      errObj?.code ?? `HTTP_${res.status}`,
+      response.status,
+      errObj?.code ?? 'HTTP_ERROR',
       errObj?.message ?? 'Sunucu isteği tamamlanamadı.',
       errObj?.details,
     );
   }
 
-  return (parsed ?? {}) as T;
+  return parsed as T;
 }
 
 export const authApi = {
@@ -80,37 +74,35 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
-  register: (input: RegisterInput) =>
-    apiRequest<{ user: AuthUser; recoveryCode: string }>('/auth/register', {
+  requestOtp: (email: string, purpose: 'login' | 'delete_account' = 'login') =>
+    apiRequest<{ ok: boolean; cooldownSec: number; devCode?: string }>('/auth/otp/request', {
       method: 'POST',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ email, purpose }),
     }),
-  recover: (input: RecoverPasswordInput) =>
-    apiRequest<{ user: AuthUser; recoveryCode: string }>('/auth/recover', {
+  verifyOtp: (email: string, code: string) =>
+    apiRequest<{ user: AuthUser; isNewUser: boolean }>('/auth/otp/verify', {
       method: 'POST',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ email, code }),
+    }),
+  setPassword: (newPassword: string, currentPassword?: string) =>
+    apiRequest<{ ok: boolean; hasPassword: boolean }>('/auth/password/set', {
+      method: 'POST',
+      body: JSON.stringify({ newPassword, currentPassword }),
     }),
   logout: () => apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST', body: '{}' }),
   logoutAll: () => apiRequest<{ ok: boolean }>('/auth/logout-all', { method: 'POST', body: '{}' }),
-  changePassword: (currentPassword: string, newPassword: string) =>
-    apiRequest<{ ok: boolean }>('/auth/password', {
-      method: 'POST',
-      body: JSON.stringify({ currentPassword, newPassword }),
-    }),
-  regenerateRecoveryCode: (password: string) =>
-    apiRequest<{ recoveryCode: string }>('/auth/recovery-code', {
-      method: 'POST',
-      body: JSON.stringify({ password }),
-    }),
-  deleteAccount: (password: string) =>
+  deleteAccount: (payload: { password?: string; otpCode?: string }) =>
     apiRequest<{ ok: boolean }>('/auth/account', {
       method: 'DELETE',
-      body: JSON.stringify({ password }),
+      body: JSON.stringify(payload),
     }),
 };
 
 export const habitsApi = {
-  list: () => apiRequest<{ habits: Habit[]; checkins: Checkin[] }>('/habits'),
+  list: (since?: string) =>
+    apiRequest<{ habits: Habit[]; checkins: Checkin[] }>(
+      since ? `/habits?since=${encodeURIComponent(since)}` : '/habits',
+    ),
   create: (input: CreateHabitInput) =>
     apiRequest<{ habit: Habit }>('/habits', { method: 'POST', body: JSON.stringify(input) }),
   update: (id: string, input: UpdateHabitInput) =>
@@ -118,13 +110,17 @@ export const habitsApi = {
       method: 'PATCH',
       body: JSON.stringify(input),
     }),
+  resetBiriken: (id: string, resetDate?: string) =>
+    apiRequest<{ ok: boolean; birikenResetAt: string }>(`/habits/${id}/biriken/reset`, {
+      method: 'POST',
+      body: JSON.stringify(resetDate ? { resetDate } : {}),
+    }),
   remove: (id: string) => apiRequest<{ ok: boolean }>(`/habits/${id}`, { method: 'DELETE' }),
   upsertCheckin: (habitId: string, day: string, input: UpsertCheckinInput) =>
     apiRequest<{ ok: boolean; revision: number }>(`/habits/${habitId}/check-ins/${day}`, {
       method: 'PUT',
       body: JSON.stringify(input),
     }),
-  exportBackup: () => apiRequest<PaceBackup>('/backup/export'),
   importBackup: (backup: PaceBackup) =>
     apiRequest<{ ok: boolean; importedHabits: number; importedCheckins: number }>(
       '/backup/import',
@@ -153,6 +149,7 @@ export interface GroupDetailResponse {
   }>;
   habits: Array<{
     id: string;
+    rootId?: string;
     name: string;
     tracking: string;
     direction?: string;
@@ -271,6 +268,7 @@ export const socialApi = {
         inviterUsername: string | null;
         inviterDisplayName: string;
         group: { id: string; name: string; memberCount: number } | null;
+        alreadyMember?: boolean;
         expiresAt: string;
       };
     }>(`/invites/${encodeURIComponent(token)}`),
@@ -300,7 +298,7 @@ export interface NotificationPrefs {
 
 export const notificationsApi = {
   list: () =>
-    apiRequest<{ unreadCount?: number; notifications: NotificationItem[] }>('/notifications'),
+    apiRequest<{ unreadCount: number; notifications: NotificationItem[] }>('/notifications'),
   readAll: () =>
     apiRequest<{ ok: boolean }>('/notifications/read-all', { method: 'POST', body: '{}' }),
   getPreferences: () =>
@@ -316,10 +314,5 @@ export const notificationsApi = {
     apiRequest<{ ok: boolean }>('/notifications/push/subscribe', {
       method: 'POST',
       body: JSON.stringify(sub),
-    }),
-  unsubscribePush: (endpoint: string) =>
-    apiRequest<{ ok: boolean }>('/notifications/push/subscribe', {
-      method: 'DELETE',
-      body: JSON.stringify({ endpoint }),
     }),
 };

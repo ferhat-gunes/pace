@@ -108,7 +108,7 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
 }
 
 export function SkeletonLoader({ count = 3 }: { count?: number }) {
-  const keys = ['s1', 's2', 's3', 's4', 's5', 's6'].slice(0, count);
+  const keys = Array.from({ length: Math.max(0, count) }, (_, i) => `s-${i}`);
   return (
     <div className="flex flex-col gap-3" aria-busy="true" aria-label="Yükleniyor">
       {keys.map((key) => (

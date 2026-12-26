@@ -3,26 +3,40 @@ import {
   Button,
   EmptyState,
   FilterChip,
+  IconButton,
   InlineBanner,
   ProgressRing,
   SkeletonLoader,
   SurfaceCard,
 } from '@/components/ui';
+import { useAuthStore } from '@/features/auth/authStore';
 import {
+  addDays,
   dailyCompletion,
   daysSinceLastCheckin,
   formatDayNumberTr,
   formatLongDateTr,
+  formatShortDateTr,
   formatShortDayTr,
   isPlannedOn,
   localDateIso,
   overallCurrentStreak,
+  resolveProgressiveSummary,
   stateFor,
   weekDaysIso,
 } from '@shared/domain';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CalendarCheck2, Flame, Plus } from 'lucide-react';
+import {
+  CalendarCheck2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Play,
+  Plus,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { HabitCard } from './HabitCard';
 import { useHabitStore } from './store';
 
@@ -31,6 +45,9 @@ type TodayFilter = 'all' | 'todo' | 'done';
 export function TodayPage() {
   const navigate = useNavigate();
   const hydrated = useHabitStore((s) => s.hydrated);
+  const authInitialized = useAuthStore((s) => s.initialized);
+  const authUser = useAuthStore((s) => s.user);
+  const syncState = useHabitStore((s) => s.syncState);
   const onboardingCompleted = useHabitStore((s) => s.onboardingCompleted);
   const habits = useHabitStore((s) => s.habits);
   const checkins = useHabitStore((s) => s.checkins);
@@ -38,6 +55,8 @@ export function TodayPage() {
   const setSelectedDate = useHabitStore((s) => s.setSelectedDate);
   const weekStart = useHabitStore((s) => s.weekStart);
   const setCheckin = useHabitStore((s) => s.setCheckin);
+  const resetBiriken = useHabitStore((s) => s.resetBiriken);
+  const togglePause = useHabitStore((s) => s.togglePause);
   const storageError = useHabitStore((s) => s.storageError);
   const syncConflict = useHabitStore((s) => s.syncConflict);
   const resolveConflictKeepLocal = useHabitStore((s) => s.resolveConflictKeepLocal);
@@ -47,16 +66,40 @@ export function TodayPage() {
   const dismissMigrationBanner = useHabitStore((s) => s.dismissMigrationBanner);
 
   const [filter, setFilter] = useState<TodayFilter>('all');
+  const [showInactive, setShowInactive] = useState(false);
   const todayIso = localDateIso();
 
   useEffect(() => {
-    if (hydrated && !onboardingCompleted && habits.length === 0) {
+    if (
+      hydrated &&
+      authInitialized &&
+      !authUser &&
+      syncState !== 'syncing' &&
+      !onboardingCompleted &&
+      habits.length === 0
+    ) {
       void navigate({ to: '/onboarding', replace: true });
     }
-  }, [hydrated, onboardingCompleted, habits.length, navigate]);
+  }, [
+    hydrated,
+    authInitialized,
+    authUser,
+    syncState,
+    onboardingCompleted,
+    habits.length,
+    navigate,
+  ]);
 
   const weekDays = useMemo(() => weekDaysIso(selectedDate, weekStart), [selectedDate, weekStart]);
   const selectedDayIndex = weekDays.indexOf(selectedDate);
+
+  const weekDayCompletions = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof dailyCompletion>>();
+    for (const d of weekDays) {
+      map.set(d, dailyCompletion(habits, checkins, d, weekStart));
+    }
+    return map;
+  }, [weekDays, habits, checkins, weekStart]);
 
   const plannedForDay = useMemo(
     () => habits.filter((h) => isPlannedOn(h, selectedDate, checkins, weekStart)),
@@ -81,7 +124,22 @@ export function TodayPage() {
     [habits, checkins, todayIso, weekStart],
   );
 
-  const gapDays = useMemo(() => daysSinceLastCheckin(checkins, todayIso), [checkins, todayIso]);
+  const inactiveHabits = useMemo(
+    () =>
+      habits
+        .filter((h) => !h.archivedAt)
+        .map((h) => ({
+          habit: h,
+          isFinished: resolveProgressiveSummary(h, checkins, selectedDate, weekStart).isFinished,
+        }))
+        .filter((item) => item.habit.paused || item.isFinished),
+    [habits, checkins, selectedDate, weekStart],
+  );
+
+  const gapDays = useMemo(
+    () => daysSinceLastCheckin(checkins, todayIso, habits),
+    [checkins, todayIso, habits],
+  );
   const showComeback = gapDays !== null && gapDays >= 4 && summary.completed === 0;
 
   if (!hydrated) {
@@ -123,9 +181,12 @@ export function TodayPage() {
         <InlineBanner
           tone="info"
           action={
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => void migrateGuestToCloud()}>
-                Hesabıma Aktar
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => void migrateGuestToCloud(false)}>
+                Tümünü Aktar
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => void migrateGuestToCloud(true)}>
+                Aynı Adları Atla
               </Button>
               <Button size="sm" variant="ghost" onClick={dismissMigrationBanner}>
                 Cihazda Tut
@@ -149,7 +210,9 @@ export function TodayPage() {
           <ProgressRing percent={summary.percent} />
           <div className="flex flex-col gap-1">
             <span className="text-[15px] font-semibold text-[var(--text-primary)]">
-              Bugünkü İlerleme
+              {selectedDate === todayIso
+                ? 'Bugünkü İlerleme'
+                : `${formatShortDateTr(selectedDate)} İlerlemesi`}
             </span>
             <span className="font-mono-num text-[13px] text-[var(--text-secondary)]">
               <AnimatedNumber value={summary.completed} /> / {summary.planned} tamamlandı
@@ -165,59 +228,86 @@ export function TodayPage() {
         </div>
       </SurfaceCard>
 
-      {/* 7 Günlük Tarih Şeridi */}
-      <fieldset
-        aria-label="Haftalık tarih seçimi"
-        className="relative m-0 grid grid-cols-7 gap-1.5 border-0 p-0"
-      >
-        {selectedDayIndex !== -1 && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 rounded-[var(--radius-md)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]"
-            style={{
-              width: 'calc((100% - 36px) / 7)',
-              transform: `translateX(calc(${selectedDayIndex} * (100% + 6px)))`,
-              transition: 'transform 240ms var(--ease-spring-soft)',
-              willChange: 'transform',
-            }}
-          />
-        )}
-        {weekDays.map((day) => {
-          const isSelected = day === selectedDate;
-          const isToday = day === todayIso;
-          const dayStats = dailyCompletion(habits, checkins, day, weekStart);
-          const allDone = dayStats.planned > 0 && dayStats.completed >= dayStats.planned;
-
-          return (
-            <button
-              key={day}
-              type="button"
-              onClick={() => setSelectedDate(day)}
-              aria-pressed={isSelected}
-              className={`relative z-10 flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border cursor-pointer transition-colors duration-150 ${
-                isSelected
-                  ? 'border-transparent text-[var(--accent-primary)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
-              }`}
+      {/* 7 Günlük Tarih Şeridi + Hafta Gezintisi */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <IconButton
+              label="Önceki hafta"
+              onClick={() => setSelectedDate(addDays(selectedDate, -7))}
             >
-              <span className="text-[11px] font-medium uppercase">{formatShortDayTr(day)}</span>
-              <span
-                className={`font-mono-num text-[14px] font-semibold ${
-                  isToday && !isSelected ? 'text-[var(--accent-primary)]' : ''
+              <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              label="Sonraki hafta"
+              onClick={() => setSelectedDate(addDays(selectedDate, 7))}
+            >
+              <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </IconButton>
+          </div>
+          {selectedDate !== todayIso && (
+            <Button size="sm" variant="ghost" onClick={() => setSelectedDate(todayIso)}>
+              Bugüne dön
+            </Button>
+          )}
+        </div>
+
+        <fieldset
+          aria-label="Haftalık tarih seçimi"
+          className="relative m-0 grid grid-cols-7 gap-1.5 border-0 p-0"
+        >
+          {selectedDayIndex !== -1 && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 rounded-[var(--radius-md)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]"
+              style={{
+                width: 'calc((100% - 36px) / 7)',
+                transform: `translateX(calc(${selectedDayIndex} * (100% + 6px)))`,
+                transition: 'transform 200ms var(--ease-out)',
+                willChange: 'transform',
+              }}
+            />
+          )}
+          {weekDays.map((day) => {
+            const isSelected = day === selectedDate;
+            const isToday = day === todayIso;
+            const dayStats = weekDayCompletions.get(day);
+            const allDone =
+              Boolean(dayStats) &&
+              (dayStats?.planned ?? 0) > 0 &&
+              (dayStats?.completed ?? 0) >= (dayStats?.planned ?? 0);
+
+            return (
+              <button
+                key={day}
+                type="button"
+                onClick={() => setSelectedDate(day)}
+                aria-pressed={isSelected}
+                className={`relative z-10 flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border cursor-pointer transition-colors duration-150 ${
+                  isSelected
+                    ? 'border-transparent text-[var(--accent-primary)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
                 }`}
               >
-                {formatDayNumberTr(day)}
-              </span>
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  allDone ? 'bg-[var(--accent-primary)]' : 'bg-transparent'
-                }`}
-                aria-hidden="true"
-              />
-            </button>
-          );
-        })}
-      </fieldset>
+                <span className="text-[11px] font-medium uppercase">{formatShortDayTr(day)}</span>
+                <span
+                  className={`font-mono-num text-[14px] font-semibold ${
+                    isToday && !isSelected ? 'text-[var(--accent-primary)]' : ''
+                  }`}
+                >
+                  {formatDayNumberTr(day)}
+                </span>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    allDone ? 'bg-[var(--accent-primary)]' : 'bg-transparent'
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+            );
+          })}
+        </fieldset>
+      </div>
 
       {/* Filtre Çipleri */}
       {plannedForDay.length > 0 && (
@@ -272,8 +362,68 @@ export function TodayPage() {
               checkins={checkins}
               weekStart={weekStart}
               onLog={(id, value) => void setCheckin(id, selectedDate, value)}
+              onResetBiriken={(id) => {
+                void resetBiriken(id);
+                toast.success('Biriken sıfırlandı.');
+              }}
             />
           ))}
+        </div>
+      )}
+
+      {inactiveHabits.length > 0 && (
+        <div className="border-t border-[var(--border-subtle)] pt-3">
+          <button
+            type="button"
+            onClick={() => setShowInactive((v) => !v)}
+            className="flex w-full items-center justify-between py-1 text-[13px] font-semibold text-[var(--text-secondary)] cursor-pointer"
+          >
+            <span>Duraklatılanlar & Bitenler ({inactiveHabits.length})</span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${showInactive ? 'rotate-180' : ''}`}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+          </button>
+
+          {showInactive && (
+            <div className="mt-2.5 flex flex-col gap-2">
+              {inactiveHabits.map(({ habit: h, isFinished: fin }) => {
+                return (
+                  <SurfaceCard
+                    key={h.id}
+                    padding="sm"
+                    className="flex items-center justify-between gap-3"
+                  >
+                    <Link
+                      to="/habits/$habitId"
+                      params={{ habitId: h.id }}
+                      className="min-w-0 flex-1"
+                    >
+                      <span className="truncate text-[14px] font-semibold text-[var(--text-primary)]">
+                        {h.name}
+                      </span>
+                      <p className="text-[12px] text-[var(--text-secondary)]">
+                        {fin ? 'Süre tamamlandı' : 'Mola (Duraklatıldı)'}
+                      </p>
+                    </Link>
+                    {h.paused ? (
+                      <Button size="sm" variant="secondary" onClick={() => void togglePause(h.id)}>
+                        <Play className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Devam Et</span>
+                      </Button>
+                    ) : (
+                      <Link to="/habits/$habitId" params={{ habitId: h.id }}>
+                        <Button size="sm" variant="secondary">
+                          Özeti Gör
+                        </Button>
+                      </Link>
+                    )}
+                  </SurfaceCard>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

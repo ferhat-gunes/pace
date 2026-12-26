@@ -1,11 +1,15 @@
-import { resetDbHandleForTests } from '@/features/habits/db';
+import { useAuthStore } from '@/features/auth/authStore';
+import { listPendingMutations, resetDbHandleForTests } from '@/features/habits/db';
 import { useHabitStore } from '@/features/habits/store';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { authApi, habitsApi } from '@/lib/api';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('useHabitStore (IndexedDB local-first)', () => {
   beforeEach(async () => {
+    vi.restoreAllMocks();
     resetDbHandleForTests();
     await useHabitStore.getState().clearAllLocal();
+    useAuthStore.setState({ initialized: true, user: null, pushEnabled: false, unreadCount: 0 });
   });
 
   it('supports onboarding presets, check-ins, versioned updates, and backup round-trip', async () => {
@@ -29,5 +33,104 @@ describe('useHabitStore (IndexedDB local-first)', () => {
     expect(imported.habitsCount).toBe(1);
     expect(imported.checkinsCount).toBe(1);
     expect(useHabitStore.getState().habits[0]?.target).toBe(2500);
+  });
+
+  it('keeps value=0 with deleted=false for at_most habits and marks deleted=true on deleteCheckin', async () => {
+    const habit = await useHabitStore.getState().addHabit({
+      name: 'Sigara',
+      tracking: 'quantity',
+      direction: 'at_most',
+      unit: 'adet',
+      target: 0,
+      schedule: { type: 'daily' },
+    });
+
+    await useHabitStore.getState().setCheckin(habit.id, '2026-12-25', 0);
+    const entry = useHabitStore.getState().checkins.find((c) => c.habitId === habit.id);
+    expect(entry?.value).toBe(0);
+    expect(entry?.deleted).toBe(false);
+
+    await useHabitStore.getState().deleteCheckin(habit.id, '2026-12-25');
+    const deletedEntry = useHabitStore.getState().checkins.find((c) => c.habitId === habit.id);
+    expect(deletedEntry?.deleted).toBe(true);
+  });
+
+  it('skips duplicate habit names during migrateGuestToCloud without looping', async () => {
+    const localHabit = await useHabitStore.getState().addHabit({
+      name: 'Su İç',
+      tracking: 'quantity',
+      direction: 'at_least',
+      unit: 'ml',
+      target: 2000,
+      schedule: { type: 'daily' },
+    });
+    await useHabitStore.getState().setCheckin(localHabit.id, '2026-12-25', 1500);
+
+    const serverHabit = {
+      ...localHabit,
+      id: 'server-habit-1',
+      userId: 'u1',
+    };
+    useAuthStore.setState({
+      initialized: true,
+      user: {
+        id: 'u1',
+        email: 'a@b.com',
+        username: 'a',
+        usernameChangedAt: null,
+        displayName: 'A',
+        weekStart: 1,
+        timezone: 'Europe/Istanbul',
+        hasPassword: false,
+      },
+    });
+    const listSpy = vi
+      .spyOn(habitsApi, 'list')
+      .mockResolvedValue({ habits: [serverHabit], checkins: [] });
+    const importSpy = vi
+      .spyOn(habitsApi, 'importBackup')
+      .mockResolvedValue({ ok: true, importedHabits: 0, importedCheckins: 0 });
+
+    await useHabitStore.getState().migrateGuestToCloud(true);
+
+    expect(listSpy).toHaveBeenCalled();
+    expect(importSpy).not.toHaveBeenCalled();
+    expect(useHabitStore.getState().habits[0]?.id).toBe('server-habit-1');
+  });
+
+  it('clears local habits, checkins, and pending mutations on logout', async () => {
+    const habit = await useHabitStore.getState().addHabit({
+      name: 'Okuma',
+      tracking: 'check',
+      direction: 'at_least',
+      unit: '',
+      target: 1,
+      schedule: { type: 'daily' },
+    });
+    await useHabitStore.getState().setCheckin(habit.id, '2026-12-25', 1);
+    expect(await listPendingMutations()).toHaveLength(0);
+
+    useAuthStore.setState({
+      initialized: true,
+      user: {
+        id: 'u1',
+        email: 'a@b.com',
+        username: 'a',
+        usernameChangedAt: null,
+        displayName: 'A',
+        weekStart: 1,
+        timezone: 'Europe/Istanbul',
+        hasPassword: false,
+      },
+    });
+    await useHabitStore.getState().setCheckin(habit.id, '2026-12-26', 1);
+    expect((await listPendingMutations()).length).toBeGreaterThan(0);
+
+    vi.spyOn(authApi, 'logout').mockResolvedValue({ ok: true });
+    await useAuthStore.getState().logout();
+
+    expect(useHabitStore.getState().habits).toHaveLength(0);
+    expect(useHabitStore.getState().checkins).toHaveLength(0);
+    expect(await listPendingMutations()).toHaveLength(0);
   });
 });

@@ -9,16 +9,17 @@
   );
 
   --surface-card: rgba(255, 255, 255, 0.78);
-  --surface-card-solid: #ffffff;
   --surface-elevated: rgba(255, 255, 255, 0.88);
   --surface-subtle: rgba(255, 255, 255, 0.56);
 
   --text-primary: #17302b;
-  --text-secondary: #62756f;
-  --text-muted: #768a84;
+  --text-secondary: #536660;
+  --text-muted: #526660;
 
-  --border-subtle: rgba(255, 255, 255, 0.88);
-  --border-strong: rgba(23, 48, 43, 0.14);
+  --border-glass: rgba(255, 255, 255, 0.85);
+  --border-control: rgba(23, 48, 43, 0.14);
+  --border-subtle: rgba(23, 48, 43, 0.1);
+  --border-strong: rgba(23, 48, 43, 0.2);
 
   --accent-primary: #17796a;
   --accent-primary-hover: #136356;
@@ -29,7 +30,7 @@
   --accent-streak-hover: #e56d4a;
   --accent-streak-soft: rgba(242, 128, 95, 0.16);
   --accent-streak-ink: #b94828;
-  --on-accent-streak: #ffffff;
+  --on-accent-streak: #17302b;
 
   --ring-start: #2b5c53;
   --ring-end: #22917f;
@@ -37,7 +38,6 @@
   --status-success: #17796a;
   --status-warning: #d98a22;
   --status-danger: #d64545;
-  --status-info: #2563eb;
 
   --scrim: rgba(23, 48, 43, 0.36);
 
@@ -57,16 +57,17 @@
   );
 
   --surface-card: rgba(22, 34, 30, 0.78);
-  --surface-card-solid: #16201d;
   --surface-elevated: rgba(22, 33, 30, 0.92);
   --surface-subtle: rgba(255, 255, 255, 0.08);
 
   --text-primary: #eaf3f0;
-  --text-secondary: #93a6a0;
-  --text-muted: #768b85;
+  --text-secondary: #9fb2ac;
+  --text-muted: #8fa59f;
 
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-glass: rgba(255, 255, 255, 0.1);
+  --border-control: rgba(255, 255, 255, 0.14);
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.22);
 
   --accent-primary: #22917f;
   --accent-primary-hover: #2aa793;
@@ -77,15 +78,14 @@
   --accent-streak-hover: #ff9476;
   --accent-streak-soft: rgba(242, 128, 95, 0.18);
   --accent-streak-ink: #ff9a7e;
-  --on-accent-streak: #ffffff;
+  --on-accent-streak: #17302b;
 
   --ring-start: #2b5c53;
   --ring-end: #6fd6c2;
 
   --status-success: #6fd6c2;
   --status-warning: #f0b04f;
-  --status-danger: #f27474;
-  --status-info: #60a5fa;
+  --status-danger: #d94848;
 
   --scrim: rgba(0, 0, 0, 0.64);
 
@@ -104,12 +104,10 @@
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-spring-soft: cubic-bezier(0.22, 1.28, 0.36, 1);
 
   --dur-press: 120ms;
   --dur-popover: 160ms;
   --dur-control: 200ms;
-  --dur-sheet: 260ms;
 }

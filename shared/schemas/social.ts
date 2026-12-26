@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dateKeySchema } from './habit';
 
 export const usernameSchema = z
   .string()
@@ -30,7 +31,7 @@ export const createInviteSchema = z.discriminatedUnion('type', [
 
 export const reactionSchema = z.object({
   targetUserId: z.string().min(1),
-  habitDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  habitDate: dateKeySchema,
   reactionType: z.enum(['cheer', 'nudge']),
   message: z.string().trim().max(160).default(''),
 });

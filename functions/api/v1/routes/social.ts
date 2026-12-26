@@ -1,5 +1,4 @@
-import { zValidator } from '@hono/zod-validator';
-import { localDateIso, weekDaysIso } from '@shared/domain';
+import { localDateIsoForTz, weekDaysIso } from '@shared/domain';
 import {
   createGroupSchema,
   createInviteSchema,
@@ -7,7 +6,8 @@ import {
   reactionSchema,
   usernameSchema,
 } from '@shared/schemas';
-import { and, desc, eq, inArray, like, or } from 'drizzle-orm';
+import { and, count, eq, inArray, or, sql } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import { drizzle } from 'drizzle-orm/d1';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -17,13 +17,14 @@ import {
   groupMembers,
   groupReactions,
   groups,
+  habitVersions,
   habits,
   invites,
   notifications,
   userPrivacySettings,
   users,
 } from '../../../db/schema';
-import { randomTokenHex, requireAuth } from '../middleware';
+import { randomTokenHex, requireAuth, safeJsonParse, validateJson } from '../middleware';
 import { type AppBindings, apiError } from '../types';
 
 export const socialRoutes = new Hono<AppBindings>();
@@ -35,19 +36,40 @@ const updateProfileSchema = z.object({
   timezone: z.string().min(2).max(60).optional(),
 });
 
-socialRoutes.get('/profile', requireAuth, async (c) => {
-  const user = c.get('user');
-  if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
-  return c.json({ user });
-});
+async function isBlockedBetween(
+  db: ReturnType<typeof drizzle>,
+  userA: string,
+  userB: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({
+      userId: userPrivacySettings.userId,
+      blockedJson: userPrivacySettings.blockedUserIdsJson,
+    })
+    .from(userPrivacySettings)
+    .where(inArray(userPrivacySettings.userId, [userA, userB]));
+  for (const r of rows) {
+    const blocked = safeJsonParse<string[]>(r.blockedJson, []);
+    if (r.userId === userA && blocked.includes(userB)) return true;
+    if (r.userId === userB && blocked.includes(userA)) return true;
+  }
+  return false;
+}
 
-socialRoutes.patch('/profile', requireAuth, zValidator('json', updateProfileSchema), async (c) => {
+socialRoutes.patch('/profile', requireAuth, validateJson(updateProfileSchema), async (c) => {
   const user = c.get('user');
   if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
   const body = c.req.valid('json');
   const db = drizzle(c.env.DB);
 
+  let usernameChangedAt = user.usernameChangedAt;
   if (body.username && body.username !== user.username) {
+    if (user.usernameChangedAt) {
+      return c.json(
+        apiError('USERNAME_LOCKED', 'Kullanıcı adını yalnızca 1 kez değiştirebilirsin.'),
+        409,
+      );
+    }
     const taken = await db
       .select({ id: users.id })
       .from(users)
@@ -59,22 +81,32 @@ socialRoutes.patch('/profile', requireAuth, zValidator('json', updateProfileSche
   }
 
   const now = new Date().toISOString();
-  await db
-    .update(users)
-    .set({
-      displayName: body.displayName ?? user.displayName,
-      username: body.username ?? user.username,
-      weekStart: body.weekStart ?? user.weekStart,
-      timezone: body.timezone ?? user.timezone,
-      updatedAt: now,
-    })
-    .where(eq(users.id, user.id));
+  if (body.username && body.username !== user.username) {
+    usernameChangedAt = now;
+  }
+
+  try {
+    await db
+      .update(users)
+      .set({
+        displayName: body.displayName ?? user.displayName,
+        username: body.username ?? user.username,
+        usernameChangedAt,
+        weekStart: body.weekStart ?? user.weekStart,
+        timezone: body.timezone ?? user.timezone,
+        updatedAt: now,
+      })
+      .where(eq(users.id, user.id));
+  } catch {
+    return c.json(apiError('USERNAME_TAKEN', 'Bu kullanıcı adı zaten alınmış.'), 409);
+  }
 
   return c.json({
     user: {
       ...user,
       displayName: body.displayName ?? user.displayName,
       username: body.username ?? user.username,
+      usernameChangedAt,
       weekStart: body.weekStart ?? user.weekStart,
       timezone: body.timezone ?? user.timezone,
     },
@@ -90,7 +122,7 @@ socialRoutes.get('/privacy', requireAuth, async (c) => {
     .from(userPrivacySettings)
     .where(eq(userPrivacySettings.userId, user.id))
     .get();
-  const blockedIds: string[] = row ? (JSON.parse(row.blockedUserIdsJson) as string[]) : [];
+  const blockedIds = safeJsonParse<string[]>(row?.blockedUserIdsJson, []);
   return c.json({
     profileVisibility: (row?.profileVisibility ?? 'friends') as 'friends' | 'private',
     allowFriendRequests: (row?.allowFriendRequests ?? 'everyone') as 'everyone' | 'nobody',
@@ -99,57 +131,68 @@ socialRoutes.get('/privacy', requireAuth, async (c) => {
   });
 });
 
-socialRoutes.patch(
-  '/privacy',
-  requireAuth,
-  zValidator('json', privacySettingsSchema),
-  async (c) => {
-    const user = c.get('user');
-    if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
-    const body = c.req.valid('json');
-    const db = drizzle(c.env.DB);
-    const now = new Date().toISOString();
+socialRoutes.patch('/privacy', requireAuth, validateJson(privacySettingsSchema), async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
+  const body = c.req.valid('json');
+  const db = drizzle(c.env.DB);
+  const now = new Date().toISOString();
 
-    const existing = await db
-      .select()
-      .from(userPrivacySettings)
-      .where(eq(userPrivacySettings.userId, user.id))
-      .get();
+  const existing = await db
+    .select({ userId: userPrivacySettings.userId })
+    .from(userPrivacySettings)
+    .where(eq(userPrivacySettings.userId, user.id))
+    .get();
 
-    if (existing) {
-      await db
-        .update(userPrivacySettings)
-        .set({ ...body, updatedAt: now })
-        .where(eq(userPrivacySettings.userId, user.id));
-    } else {
-      await db.insert(userPrivacySettings).values({
-        userId: user.id,
-        ...body,
-        blockedUserIdsJson: '[]',
-        updatedAt: now,
-      });
-    }
-    return c.json({ ok: true });
-  },
-);
+  if (existing) {
+    await db
+      .update(userPrivacySettings)
+      .set({ ...body, updatedAt: now })
+      .where(eq(userPrivacySettings.userId, user.id));
+  } else {
+    await db.insert(userPrivacySettings).values({
+      userId: user.id,
+      ...body,
+      blockedUserIdsJson: '[]',
+      updatedAt: now,
+    });
+  }
+
+  return c.json({ ok: true });
+});
 
 socialRoutes.post('/privacy/block/:userId', requireAuth, async (c) => {
   const user = c.get('user');
   if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
   const targetId = c.req.param('userId');
+  if (targetId === user.id) {
+    return c.json(apiError('BAD_REQUEST', 'Kendini engelleyemezsin.'), 400);
+  }
   const db = drizzle(c.env.DB);
   const row = await db
     .select()
     .from(userPrivacySettings)
     .where(eq(userPrivacySettings.userId, user.id))
     .get();
-  const list = row ? (JSON.parse(row.blockedUserIdsJson) as string[]) : [];
+  const list = safeJsonParse<string[]>(row?.blockedUserIdsJson, []);
   if (!list.includes(targetId)) list.push(targetId);
+  const now = new Date().toISOString();
 
-  await db
-    .update(userPrivacySettings)
-    .set({ blockedUserIdsJson: JSON.stringify(list), updatedAt: new Date().toISOString() })
-    .where(eq(userPrivacySettings.userId, user.id));
+  if (row) {
+    await db
+      .update(userPrivacySettings)
+      .set({ blockedUserIdsJson: JSON.stringify(list), updatedAt: now })
+      .where(eq(userPrivacySettings.userId, user.id));
+  } else {
+    await db.insert(userPrivacySettings).values({
+      userId: user.id,
+      profileVisibility: 'friends',
+      allowFriendRequests: 'everyone',
+      allowGroupInvites: 'everyone',
+      blockedUserIdsJson: JSON.stringify(list),
+      updatedAt: now,
+    });
+  }
 
   await db
     .delete(friendships)
@@ -159,6 +202,7 @@ socialRoutes.post('/privacy/block/:userId', requireAuth, async (c) => {
         and(eq(friendships.requesterId, targetId), eq(friendships.addresseeId, user.id)),
       ),
     );
+
   return c.json({ ok: true, blockedUserIds: list });
 });
 
@@ -172,13 +216,13 @@ socialRoutes.delete('/privacy/block/:userId', requireAuth, async (c) => {
     .from(userPrivacySettings)
     .where(eq(userPrivacySettings.userId, user.id))
     .get();
-  const list = (row ? (JSON.parse(row.blockedUserIdsJson) as string[]) : []).filter(
-    (id) => id !== targetId,
-  );
-  await db
-    .update(userPrivacySettings)
-    .set({ blockedUserIdsJson: JSON.stringify(list), updatedAt: new Date().toISOString() })
-    .where(eq(userPrivacySettings.userId, user.id));
+  const list = safeJsonParse<string[]>(row?.blockedUserIdsJson, []).filter((id) => id !== targetId);
+  if (row) {
+    await db
+      .update(userPrivacySettings)
+      .set({ blockedUserIdsJson: JSON.stringify(list), updatedAt: new Date().toISOString() })
+      .where(eq(userPrivacySettings.userId, user.id));
+  }
   return c.json({ ok: true, blockedUserIds: list });
 });
 
@@ -188,15 +232,42 @@ socialRoutes.get('/users/search', requireAuth, async (c) => {
   const q = (c.req.query('q') || '').trim().replace(/^@+/, '').toLowerCase();
   if (q.length < 2) return c.json({ users: [] });
 
+  const escaped = q.replace(/[\\%_]/g, '\\$&');
   const db = drizzle(c.env.DB);
   const rows = await db
     .select({ id: users.id, username: users.username, displayName: users.displayName })
     .from(users)
-    .where(like(users.username, `${q}%`))
-    .limit(10);
+    .where(sql`${users.username} LIKE ${`${escaped}%`} ESCAPE '\\'`)
+    .limit(15);
+
+  const myPrivacy = await db
+    .select({ blockedJson: userPrivacySettings.blockedUserIdsJson })
+    .from(userPrivacySettings)
+    .where(eq(userPrivacySettings.userId, user.id))
+    .get();
+  const myBlocked = new Set(safeJsonParse<string[]>(myPrivacy?.blockedJson, []));
+
+  const candidateIds = rows.map((r) => r.id).filter((id) => id !== user.id && !myBlocked.has(id));
+  const otherPrivacies =
+    candidateIds.length > 0
+      ? await db
+          .select({
+            userId: userPrivacySettings.userId,
+            blockedJson: userPrivacySettings.blockedUserIdsJson,
+          })
+          .from(userPrivacySettings)
+          .where(inArray(userPrivacySettings.userId, candidateIds))
+      : [];
+  const blockedViewer = new Set(
+    otherPrivacies
+      .filter((p) => safeJsonParse<string[]>(p.blockedJson, []).includes(user.id))
+      .map((p) => p.userId),
+  );
 
   return c.json({
-    users: rows.filter((r) => r.id !== user.id && r.username),
+    users: rows.filter(
+      (r) => r.id !== user.id && r.username && !myBlocked.has(r.id) && !blockedViewer.has(r.id),
+    ),
   });
 });
 
@@ -209,15 +280,15 @@ socialRoutes.get('/users/:username', requireAuth, async (c) => {
   const target = await db.select().from(users).where(eq(users.username, username)).get();
   if (!target) return c.json(apiError('NOT_FOUND', 'Kullanıcı bulunamadı.'), 404);
 
+  if (target.id !== viewer.id && (await isBlockedBetween(db, viewer.id, target.id))) {
+    return c.json(apiError('FORBIDDEN', 'Bu profile erişim iznin yok.'), 403);
+  }
+
   const privacy = await db
     .select()
     .from(userPrivacySettings)
     .where(eq(userPrivacySettings.userId, target.id))
     .get();
-  const blocked: string[] = privacy ? (JSON.parse(privacy.blockedUserIdsJson) as string[]) : [];
-  if (blocked.includes(viewer.id)) {
-    return c.json(apiError('FORBIDDEN', 'Bu profile erişim iznin yok.'), 403);
-  }
 
   const relation = await db
     .select()
@@ -304,58 +375,67 @@ const friendReqSchema = z.object({
   targetUserId: z.string().min(1),
 });
 
-socialRoutes.post(
-  '/friends/requests',
-  requireAuth,
-  zValidator('json', friendReqSchema),
-  async (c) => {
-    const user = c.get('user');
-    if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
-    const { targetUserId } = c.req.valid('json');
-    if (targetUserId === user.id) {
-      return c.json(apiError('BAD_REQUEST', 'Kendine arkadaşlık isteği gönderemezsin.'), 400);
-    }
+socialRoutes.post('/friends/requests', requireAuth, validateJson(friendReqSchema), async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
+  const { targetUserId } = c.req.valid('json');
+  if (targetUserId === user.id) {
+    return c.json(apiError('BAD_REQUEST', 'Kendine arkadaşlık isteği gönderemezsin.'), 400);
+  }
 
-    const db = drizzle(c.env.DB);
-    const privacy = await db
-      .select()
-      .from(userPrivacySettings)
-      .where(eq(userPrivacySettings.userId, targetUserId))
-      .get();
+  const db = drizzle(c.env.DB);
+  const targetUser = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, targetUserId))
+    .get();
+  if (!targetUser) {
+    return c.json(apiError('NOT_FOUND', 'Kullanıcı bulunamadı.'), 404);
+  }
 
-    if (privacy?.allowFriendRequests === 'nobody') {
-      return c.json(
-        apiError('FORBIDDEN', 'Bu kullanıcı şu anda arkadaşlık isteği kabul etmiyor.'),
-        403,
-      );
-    }
+  if (await isBlockedBetween(db, user.id, targetUserId)) {
+    return c.json(apiError('FORBIDDEN', 'Bu kullanıcıya istek gönderemezsin.'), 403);
+  }
 
-    const existing = await db
-      .select()
-      .from(friendships)
-      .where(
-        or(
-          and(eq(friendships.requesterId, user.id), eq(friendships.addresseeId, targetUserId)),
-          and(eq(friendships.requesterId, targetUserId), eq(friendships.addresseeId, user.id)),
-        ),
-      )
-      .get();
-    if (existing) {
-      return c.json({ requestId: existing.id, status: existing.status });
-    }
+  const privacy = await db
+    .select()
+    .from(userPrivacySettings)
+    .where(eq(userPrivacySettings.userId, targetUserId))
+    .get();
 
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    await db.insert(friendships).values({
+  if (privacy?.allowFriendRequests === 'nobody') {
+    return c.json(
+      apiError('FORBIDDEN', 'Bu kullanıcı şu anda arkadaşlık isteği kabul etmiyor.'),
+      403,
+    );
+  }
+
+  const existing = await db
+    .select()
+    .from(friendships)
+    .where(
+      or(
+        and(eq(friendships.requesterId, user.id), eq(friendships.addresseeId, targetUserId)),
+        and(eq(friendships.requesterId, targetUserId), eq(friendships.addresseeId, user.id)),
+      ),
+    )
+    .get();
+  if (existing) {
+    return c.json({ requestId: existing.id, status: existing.status });
+  }
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db.batch([
+    db.insert(friendships).values({
       id,
       requesterId: user.id,
       addresseeId: targetUserId,
       status: 'pending',
       createdAt: now,
       updatedAt: now,
-    });
-
-    await db.insert(notifications).values({
+    }),
+    db.insert(notifications).values({
       id: crypto.randomUUID(),
       userId: targetUserId,
       type: 'friend_request',
@@ -365,18 +445,18 @@ socialRoutes.post(
         message: `@${user.username ?? 'kullanıcı'} sana arkadaşlık isteği gönderdi.`,
       }),
       createdAt: now,
-    });
+    }),
+  ]);
 
-    return c.json({ requestId: id, status: 'pending' }, 201);
-  },
-);
+  return c.json({ requestId: id, status: 'pending' }, 201);
+});
 
 const respondSchema = z.object({ action: z.enum(['accept', 'decline']) });
 
 socialRoutes.post(
   '/friends/requests/:id/respond',
   requireAuth,
-  zValidator('json', respondSchema),
+  validateJson(respondSchema),
   async (c) => {
     const user = c.get('user');
     if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
@@ -429,24 +509,44 @@ socialRoutes.get('/groups', requireAuth, async (c) => {
   const groupIds = memberships.map((m) => m.groupId);
   if (groupIds.length === 0) return c.json({ groups: [] });
 
-  const groupRows = await db.select().from(groups).where(inArray(groups.id, groupIds));
-  const allMembers = await db
-    .select()
-    .from(groupMembers)
-    .where(inArray(groupMembers.groupId, groupIds));
-  const allGroupHabits = await db.select().from(habits).where(inArray(habits.groupId, groupIds));
+  const [groupRows, memberCounts, groupHabits] = await Promise.all([
+    db.select().from(groups).where(inArray(groups.id, groupIds)),
+    db
+      .select({ groupId: groupMembers.groupId, cnt: count() })
+      .from(groupMembers)
+      .where(inArray(groupMembers.groupId, groupIds))
+      .groupBy(groupMembers.groupId),
+    db
+      .select({
+        id: habits.id,
+        groupId: habits.groupId,
+        templateHabitId: habits.templateHabitId,
+        archivedAt: habits.archivedAt,
+      })
+      .from(habits)
+      .where(inArray(habits.groupId, groupIds)),
+  ]);
+
+  const memberCountMap = new Map(memberCounts.map((m) => [m.groupId, m.cnt]));
+  const rootHabitsByGroup = new Map<string, Set<string>>();
+  for (const h of groupHabits) {
+    if (!h.groupId || h.archivedAt) continue;
+    const set = rootHabitsByGroup.get(h.groupId) ?? new Set<string>();
+    set.add(h.templateHabitId ?? h.id);
+    rootHabitsByGroup.set(h.groupId, set);
+  }
 
   const enriched = groupRows.map((g) => ({
     ...g,
-    memberCount: allMembers.filter((m) => m.groupId === g.id).length,
-    habitCount: allGroupHabits.filter((h) => h.groupId === g.id && !h.archivedAt).length,
+    memberCount: memberCountMap.get(g.id) ?? 1,
+    habitCount: rootHabitsByGroup.get(g.id)?.size ?? 0,
     myRole: memberships.find((m) => m.groupId === g.id)?.role ?? 'member',
   }));
 
   return c.json({ groups: enriched });
 });
 
-socialRoutes.post('/groups', requireAuth, zValidator('json', createGroupSchema), async (c) => {
+socialRoutes.post('/groups', requireAuth, validateJson(createGroupSchema), async (c) => {
   const user = c.get('user');
   if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
   const input = c.req.valid('json');
@@ -454,22 +554,23 @@ socialRoutes.post('/groups', requireAuth, zValidator('json', createGroupSchema),
   const now = new Date().toISOString();
   const groupId = crypto.randomUUID();
 
-  await db.insert(groups).values({
-    id: groupId,
-    name: input.name,
-    description: input.description,
-    ownerId: user.id,
-    createdAt: now,
-    updatedAt: now,
-  });
-
-  await db.insert(groupMembers).values({
-    id: crypto.randomUUID(),
-    groupId,
-    userId: user.id,
-    role: 'owner',
-    joinedAt: now,
-  });
+  await db.batch([
+    db.insert(groups).values({
+      id: groupId,
+      name: input.name,
+      description: input.description,
+      ownerId: user.id,
+      createdAt: now,
+      updatedAt: now,
+    }),
+    db.insert(groupMembers).values({
+      id: crypto.randomUUID(),
+      groupId,
+      userId: user.id,
+      role: 'owner',
+      joinedAt: now,
+    }),
+  ]);
 
   return c.json({ id: groupId, name: input.name, description: input.description }, 201);
 });
@@ -501,29 +602,75 @@ socialRoutes.get('/groups/:id', requireAuth, async (c) => {
     .innerJoin(users, eq(users.id, groupMembers.userId))
     .where(eq(groupMembers.groupId, groupId));
 
-  const groupHabits = await db.select().from(habits).where(eq(habits.groupId, groupId));
-  const weekDays = weekDaysIso(localDateIso(), user.weekStart);
-  const habitIds = groupHabits.map((h) => h.id);
+  const activeMemberIds = new Set(memberRows.map((m) => m.userId));
+  const rawGroupHabits = await db.select().from(habits).where(eq(habits.groupId, groupId));
+  const activeMemberHabits = rawGroupHabits.filter(
+    (h) => !h.archivedAt && activeMemberIds.has(h.userId),
+  );
 
+  // Deduplicate cloned group habits by template root ID, prioritizing caller's own habit ID
+  const rootMap = new Map<string, (typeof activeMemberHabits)[number]>();
+  const habitToRoot = new Map<string, string>();
+  for (const h of activeMemberHabits) {
+    const rootKey = h.templateHabitId ?? h.id;
+    habitToRoot.set(h.id, rootKey);
+    const existing = rootMap.get(rootKey);
+    if (!existing || h.userId === user.id) {
+      rootMap.set(rootKey, h);
+    }
+  }
+
+  const normalizedHabits = [...rootMap.entries()].map(([rootKey, h]) => ({
+    id: h.id,
+    rootId: rootKey,
+    name: h.name,
+    tracking: h.tracking,
+    direction: h.direction,
+    target: h.target,
+    unit: h.unit,
+  }));
+
+  const weekDays = weekDaysIso(localDateIsoForTz(user.timezone), user.weekStart);
+  const allHabitIds = activeMemberHabits.map((h) => h.id);
   const weekCheckins =
-    habitIds.length > 0
+    allHabitIds.length > 0
       ? await db
           .select()
           .from(checkins)
-          .where(and(inArray(checkins.habitId, habitIds), inArray(checkins.habitDate, weekDays)))
+          .where(and(inArray(checkins.habitId, allHabitIds), inArray(checkins.habitDate, weekDays)))
       : [];
+
+  // Map each checkin's habitId to the canonical habit ID displayed in `normalizedHabits`
+  const rootToCanonicalId = new Map(normalizedHabits.map((nh) => [nh.rootId, nh.id]));
+  const habitDirMap = new Map(activeMemberHabits.map((h) => [h.id, h.direction]));
+
+  const filteredCheckins = weekCheckins
+    .filter((ck) => {
+      if (ck.deleted || !activeMemberIds.has(ck.userId)) return false;
+      const dir = habitDirMap.get(ck.habitId);
+      return ck.value > 0 || dir === 'at_most';
+    })
+    .map((ck) => {
+      const rootKey = habitToRoot.get(ck.habitId) ?? ck.habitId;
+      return {
+        habitId: rootToCanonicalId.get(rootKey) ?? ck.habitId,
+        userId: ck.userId,
+        habitDate: ck.habitDate,
+        value: ck.value,
+      };
+    });
 
   return c.json({
     group,
     myRole: member.role,
     members: memberRows,
-    habits: groupHabits.filter((h) => !h.archivedAt),
+    habits: normalizedHabits,
     weekDays,
-    checkins: weekCheckins.filter((ck) => !ck.deleted && ck.value > 0),
+    checkins: filteredCheckins,
   });
 });
 
-socialRoutes.patch('/groups/:id', requireAuth, zValidator('json', createGroupSchema), async (c) => {
+socialRoutes.patch('/groups/:id', requireAuth, validateJson(createGroupSchema), async (c) => {
   const user = c.get('user');
   if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
   const groupId = c.req.param('id');
@@ -568,9 +715,15 @@ socialRoutes.delete('/groups/:id/members/:userId', requireAuth, async (c) => {
     );
   }
 
-  await db
-    .delete(groupMembers)
-    .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, targetUserId)));
+  await db.batch([
+    db
+      .delete(groupMembers)
+      .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, targetUserId))),
+    db
+      .update(habits)
+      .set({ groupId: null, updatedAt: new Date().toISOString() })
+      .where(and(eq(habits.groupId, groupId), eq(habits.userId, targetUserId))),
+  ]);
 
   return c.json({ ok: true });
 });
@@ -593,109 +746,148 @@ socialRoutes.post('/groups/:id/leave', requireAuth, async (c) => {
   }
 
   if (members.length === 1) {
-    await db.delete(groups).where(eq(groups.id, groupId));
+    await db.batch([
+      db
+        .update(habits)
+        .set({ groupId: null, updatedAt: new Date().toISOString() })
+        .where(and(eq(habits.groupId, groupId), eq(habits.userId, user.id))),
+      db.delete(groups).where(eq(groups.id, groupId)),
+    ]);
   } else {
-    await db
-      .delete(groupMembers)
-      .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, user.id)));
+    await db.batch([
+      db
+        .delete(groupMembers)
+        .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, user.id))),
+      db
+        .update(habits)
+        .set({ groupId: null, updatedAt: new Date().toISOString() })
+        .where(and(eq(habits.groupId, groupId), eq(habits.userId, user.id))),
+    ]);
   }
 
   return c.json({ ok: true });
 });
 
 const transferSchema = z.object({ targetUserId: z.string().min(1) });
-socialRoutes.post(
-  '/groups/:id/transfer',
-  requireAuth,
-  zValidator('json', transferSchema),
-  async (c) => {
-    const user = c.get('user');
-    if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
-    const groupId = c.req.param('id');
-    const { targetUserId } = c.req.valid('json');
-    const db = drizzle(c.env.DB);
+socialRoutes.post('/groups/:id/transfer', requireAuth, validateJson(transferSchema), async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
+  const groupId = c.req.param('id');
+  const { targetUserId } = c.req.valid('json');
+  if (targetUserId === user.id) {
+    return c.json(apiError('BAD_REQUEST', 'Sahipliği kendine devredemezsin.'), 400);
+  }
 
-    const group = await db.select().from(groups).where(eq(groups.id, groupId)).get();
-    if (!group || group.ownerId !== user.id) {
-      return c.json(apiError('FORBIDDEN', 'Yalnızca grup sahibi sahipliği devredebilir.'), 403);
-    }
+  const db = drizzle(c.env.DB);
+  const group = await db.select().from(groups).where(eq(groups.id, groupId)).get();
+  if (!group || group.ownerId !== user.id) {
+    return c.json(apiError('FORBIDDEN', 'Yalnızca grup sahibi sahipliği devredebilir.'), 403);
+  }
 
-    await db
+  const targetMember = await db
+    .select({ id: groupMembers.id })
+    .from(groupMembers)
+    .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, targetUserId)))
+    .get();
+  if (!targetMember) {
+    return c.json(apiError('NOT_FOUND', 'Hedef kullanıcı bu grubun üyesi değil.'), 404);
+  }
+
+  await db.batch([
+    db
       .update(groupMembers)
       .set({ role: 'member' })
-      .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, user.id)));
-    await db
+      .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, user.id))),
+    db
       .update(groupMembers)
       .set({ role: 'owner' })
-      .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, targetUserId)));
-    await db
+      .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, targetUserId))),
+    db
       .update(groups)
       .set({ ownerId: targetUserId, updatedAt: new Date().toISOString() })
-      .where(eq(groups.id, groupId));
+      .where(eq(groups.id, groupId)),
+  ]);
 
-    return c.json({ ok: true });
-  },
-);
+  return c.json({ ok: true });
+});
 
-socialRoutes.post(
-  '/groups/:id/reactions',
-  requireAuth,
-  zValidator('json', reactionSchema),
-  async (c) => {
-    const user = c.get('user');
-    if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
-    const groupId = c.req.param('id');
-    const body = c.req.valid('json');
-    const db = drizzle(c.env.DB);
+socialRoutes.post('/groups/:id/reactions', requireAuth, validateJson(reactionSchema), async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
+  const groupId = c.req.param('id');
+  const body = c.req.valid('json');
+  if (body.targetUserId === user.id) {
+    return c.json(apiError('BAD_REQUEST', 'Kendine teşvik gönderemezsin.'), 400);
+  }
 
-    const existing = await db
-      .select()
-      .from(groupReactions)
-      .where(
-        and(
-          eq(groupReactions.groupId, groupId),
-          eq(groupReactions.senderUserId, user.id),
-          eq(groupReactions.targetUserId, body.targetUserId),
-          eq(groupReactions.habitDate, body.habitDate),
-        ),
-      )
-      .all();
+  const db = drizzle(c.env.DB);
+  const members = await db
+    .select({ userId: groupMembers.userId })
+    .from(groupMembers)
+    .where(eq(groupMembers.groupId, groupId));
+  const memberSet = new Set(members.map((m) => m.userId));
+  if (!memberSet.has(user.id)) {
+    return c.json(apiError('FORBIDDEN', 'Bu grubun üyesi değilsin.'), 403);
+  }
+  if (!memberSet.has(body.targetUserId)) {
+    return c.json(apiError('NOT_FOUND', 'Hedef kullanıcı bu grubun üyesi değil.'), 404);
+  }
 
-    if (existing.length >= 2) {
-      return c.json(apiError('RATE_LIMITED', 'Bugünkü teşvik limitine ulaştın.'), 429);
-    }
+  if (await isBlockedBetween(db, user.id, body.targetUserId)) {
+    return c.json(apiError('FORBIDDEN', 'Bu kullanıcıya teşvik gönderemezsin.'), 403);
+  }
 
-    const now = new Date().toISOString();
-    await db.insert(groupReactions).values({
+  const today = localDateIsoForTz(user.timezone);
+  const sentToday = await db
+    .select({ id: groupReactions.id })
+    .from(groupReactions)
+    .where(
+      and(
+        eq(groupReactions.groupId, groupId),
+        eq(groupReactions.senderUserId, user.id),
+        eq(groupReactions.targetUserId, body.targetUserId),
+        eq(groupReactions.habitDate, today),
+      ),
+    );
+  if (sentToday.length >= 2) {
+    return c.json(
+      apiError('REACTION_LIMIT', 'Bugün bu üyeye en fazla 2 teşvik gönderebilirsin.'),
+      429,
+    );
+  }
+
+  const now = new Date().toISOString();
+  const reactionEmoji = body.reactionType === 'cheer' ? '👏' : '👋';
+  await db.batch([
+    db.insert(groupReactions).values({
       id: crypto.randomUUID(),
       groupId,
       senderUserId: user.id,
       targetUserId: body.targetUserId,
-      habitDate: body.habitDate,
+      habitDate: today,
       reactionType: body.reactionType,
-      emoji: body.reactionType === 'cheer' ? '👏' : '👋',
+      emoji: reactionEmoji,
       message: body.message,
       createdAt: now,
-    });
-
-    await db.insert(notifications).values({
+    }),
+    db.insert(notifications).values({
       id: crypto.randomUUID(),
       userId: body.targetUserId,
       type: 'reaction',
       payloadJson: JSON.stringify({
         groupId,
         fromUsername: user.username,
-        reactionType: body.reactionType,
-        message: `@${user.username ?? 'üye'} sana ${body.reactionType === 'cheer' ? 'alkış' : 'dürtme'} gönderdi.`,
+        emoji: reactionEmoji,
+        message: `@${user.username ?? 'üye'} sana ${reactionEmoji} gönderdi.`,
       }),
       createdAt: now,
-    });
+    }),
+  ]);
 
-    return c.json({ ok: true }, 201);
-  },
-);
+  return c.json({ ok: true }, 201);
+});
 
-socialRoutes.post('/invites', requireAuth, zValidator('json', createInviteSchema), async (c) => {
+socialRoutes.post('/invites', requireAuth, validateJson(createInviteSchema), async (c) => {
   const user = c.get('user');
   if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
   const body = c.req.valid('json');
@@ -743,13 +935,34 @@ socialRoutes.get('/invites/:token', async (c) => {
     .get();
 
   let groupInfo: { id: string; name: string; memberCount: number } | null = null;
+  let alreadyMember = false;
+  const viewer = c.get('user');
+
   if (inv.type === 'group' && inv.groupId) {
     const g = await db.select().from(groups).where(eq(groups.id, inv.groupId)).get();
     const members = await db
-      .select({ id: groupMembers.id })
+      .select({ id: groupMembers.id, userId: groupMembers.userId })
       .from(groupMembers)
       .where(eq(groupMembers.groupId, inv.groupId));
     if (g) groupInfo = { id: g.id, name: g.name, memberCount: members.length };
+    if (viewer) {
+      alreadyMember = members.some((m) => m.userId === viewer.id);
+    }
+  } else if (viewer && inv.inviterId !== viewer.id) {
+    const existingFriend = await db
+      .select({ id: friendships.id })
+      .from(friendships)
+      .where(
+        and(
+          eq(friendships.status, 'accepted'),
+          or(
+            and(eq(friendships.requesterId, inv.inviterId), eq(friendships.addresseeId, viewer.id)),
+            and(eq(friendships.requesterId, viewer.id), eq(friendships.addresseeId, inv.inviterId)),
+          ),
+        ),
+      )
+      .get();
+    alreadyMember = Boolean(existingFriend);
   }
 
   return c.json({
@@ -759,6 +972,7 @@ socialRoutes.get('/invites/:token', async (c) => {
       inviterUsername: inviter?.username ?? null,
       inviterDisplayName: inviter?.displayName ?? '',
       group: groupInfo,
+      alreadyMember,
       expiresAt: inv.expiresAt,
     },
   });
@@ -767,7 +981,7 @@ socialRoutes.get('/invites/:token', async (c) => {
 socialRoutes.post(
   '/invites/:token/respond',
   requireAuth,
-  zValidator('json', respondSchema),
+  validateJson(respondSchema),
   async (c) => {
     const user = c.get('user');
     if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
@@ -782,26 +996,136 @@ socialRoutes.post(
 
     const now = new Date().toISOString();
     if (action === 'decline') {
-      await db.update(invites).set({ status: 'declined' }).where(eq(invites.id, inv.id));
+      // Only mark 1-to-1 friend invites declined; multi-use group invite links stay valid for others
+      if (inv.type === 'friend') {
+        await db.update(invites).set({ status: 'declined' }).where(eq(invites.id, inv.id));
+      }
       return c.json({ ok: true, status: 'declined' });
     }
 
+    if (inv.inviterId !== user.id && (await isBlockedBetween(db, inv.inviterId, user.id))) {
+      return c.json(apiError('FORBIDDEN', 'Bu daveti kabul edemezsin.'), 403);
+    }
+
     if (inv.type === 'group' && inv.groupId) {
+      const privacy = await db
+        .select({ allowGroupInvites: userPrivacySettings.allowGroupInvites })
+        .from(userPrivacySettings)
+        .where(eq(userPrivacySettings.userId, user.id))
+        .get();
+      if (privacy?.allowGroupInvites === 'nobody') {
+        return c.json(
+          apiError('FORBIDDEN', 'Grup davetleri gizlilik ayarlarından kapatılmış.'),
+          403,
+        );
+      }
+
       const existing = await db
         .select()
         .from(groupMembers)
         .where(and(eq(groupMembers.groupId, inv.groupId), eq(groupMembers.userId, user.id)))
         .get();
+
       if (!existing) {
-        await db.insert(groupMembers).values({
-          id: crypto.randomUUID(),
-          groupId: inv.groupId,
-          userId: user.id,
-          role: 'member',
-          joinedAt: now,
-        });
+        const templateRows = await db.select().from(habits).where(eq(habits.groupId, inv.groupId));
+        const userExistingRoots = new Set(
+          templateRows
+            .filter((t) => t.userId === user.id && !t.archivedAt)
+            .map((t) => t.templateHabitId ?? t.id),
+        );
+        const seenTemplates = new Set<string>();
+        const joinDay = localDateIsoForTz(user.timezone);
+
+        const stmts: BatchItem<'sqlite'>[] = [
+          db.insert(groupMembers).values({
+            id: crypto.randomUUID(),
+            groupId: inv.groupId,
+            userId: user.id,
+            role: 'member',
+            joinedAt: now,
+          }),
+        ];
+
+        for (const tpl of templateRows) {
+          if (tpl.archivedAt || tpl.userId === user.id) continue;
+          const rootId = tpl.templateHabitId ?? tpl.id;
+          if (seenTemplates.has(rootId) || userExistingRoots.has(rootId)) continue;
+          seenTemplates.add(rootId);
+
+          const newId = crypto.randomUUID();
+          const schedule =
+            tpl.scheduleType === 'weekdays'
+              ? {
+                  type: 'weekdays',
+                  days: safeJsonParse<number[]>(tpl.scheduleDays, [1, 2, 3, 4, 5]),
+                }
+              : tpl.scheduleType === 'weekly_quota'
+                ? { type: 'weekly_quota', timesPerWeek: tpl.timesPerWeek ?? 3 }
+                : { type: 'daily' };
+
+          stmts.push(
+            db.insert(habits).values({
+              id: newId,
+              userId: user.id,
+              groupId: inv.groupId,
+              name: tpl.name,
+              tracking: tpl.tracking,
+              direction: tpl.direction,
+              unit: tpl.unit,
+              target: tpl.target,
+              scheduleType: tpl.scheduleType,
+              scheduleDays: tpl.scheduleDays,
+              timesPerWeek: tpl.timesPerWeek,
+              reminderTime: tpl.reminderTime,
+              startDate: tpl.startDate,
+              paused: 0,
+              archivedAt: null,
+              progressionJson: tpl.progressionJson,
+              birikenEnabled: tpl.birikenEnabled,
+              birikenCapMult: tpl.birikenCapMult,
+              birikenResetAt: null,
+              templateHabitId: rootId,
+              joinedDate: joinDay,
+              createdAt: now,
+              updatedAt: now,
+            }),
+            db.insert(habitVersions).values({
+              id: crypto.randomUUID(),
+              habitId: newId,
+              userId: user.id,
+              effectiveFrom: tpl.startDate,
+              settingsJson: JSON.stringify({
+                name: tpl.name,
+                tracking: tpl.tracking,
+                direction: tpl.direction,
+                unit: tpl.unit,
+                target: tpl.target,
+                schedule,
+                reminderTime: tpl.reminderTime,
+                paused: false,
+                archivedAt: null,
+                progression: safeJsonParse(tpl.progressionJson, null),
+                birikenEnabled: Boolean(tpl.birikenEnabled),
+                birikenCapMult: tpl.birikenCapMult ?? 2,
+              }),
+              createdAt: now,
+            }),
+          );
+        }
+
+        await db.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
       }
       return c.json({ ok: true, status: 'accepted', groupId: inv.groupId });
+    }
+
+    // Friend invites are single-use: atomically claim pending invite
+    const claimed = await c.env.DB.prepare(
+      `UPDATE invites SET status = 'accepted' WHERE id = ? AND status = 'pending'`,
+    )
+      .bind(inv.id)
+      .run();
+    if ((claimed.meta?.changes ?? 0) === 0) {
+      return c.json(apiError('INVITE_EXPIRED', 'Bu davet bağlantısı artık geçerli değil.'), 410);
     }
 
     if (inv.inviterId !== user.id) {
@@ -830,16 +1154,3 @@ socialRoutes.post(
     return c.json({ ok: true, status: 'accepted' });
   },
 );
-
-socialRoutes.get('/notifications/recent', requireAuth, async (c) => {
-  const user = c.get('user');
-  if (!user) return c.json(apiError('UNAUTHORIZED', 'Oturum gerekli.'), 401);
-  const db = drizzle(c.env.DB);
-  const rows = await db
-    .select()
-    .from(notifications)
-    .where(eq(notifications.userId, user.id))
-    .orderBy(desc(notifications.createdAt))
-    .limit(50);
-  return c.json({ notifications: rows });
-});

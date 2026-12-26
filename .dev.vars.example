@@ -1,5 +1,9 @@
 # Copy to .dev.vars for local API development. Never commit real values.
 AUTH_SECRET=replace-with-a-random-secret
+ALLOW_DEV_OTP=1
+CF_ACCOUNT_ID=
+CF_EMAIL_API_TOKEN=
+MAIL_FROM=pace@ferhatgunes.com.tr
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 VAPID_SUBJECT=mailto:noreply@pace.app

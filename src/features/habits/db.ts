@@ -3,7 +3,7 @@ import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 
 export interface PendingMutation {
   id: string;
-  kind: 'checkin' | 'habit_create' | 'habit_update' | 'habit_delete';
+  kind: 'checkin' | 'habit_create' | 'habit_update' | 'habit_delete' | 'biriken_reset';
   dedupeKey?: string;
   payload: unknown;
   createdAt: string;
@@ -118,18 +118,117 @@ export async function enqueueCoalescedMutation(mutation: PendingMutation): Promi
   const db = await getPaceDb();
   const tx = db.transaction('pending_mutations', 'readwrite');
   const store = tx.objectStore('pending_mutations');
+  let nextMutation = mutation;
+
   if (mutation.dedupeKey) {
     const existing = await store.getAll();
-    for (const item of existing) {
-      if (item.dedupeKey === mutation.dedupeKey) {
+    const matches = existing.filter((item) => item.dedupeKey === mutation.dedupeKey);
+    if (matches.length > 0) {
+      const oldest = matches.sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+
+      // Preserve the original expectedRevision on repeated offline check-ins to prevent self-409
+      if (mutation.kind === 'checkin' && oldest) {
+        const oldP = oldest.payload as { input?: { expectedRevision?: number } };
+        const newP = mutation.payload as {
+          habitId: string;
+          day: string;
+          input: Record<string, unknown>;
+        };
+        nextMutation = {
+          ...mutation,
+          payload: {
+            ...newP,
+            input: {
+              ...newP.input,
+              expectedRevision: oldP.input?.expectedRevision,
+            },
+          },
+        };
+      }
+
+      // Shallow-merge partial habit updates when coalescing on the same effectiveFrom
+      if (mutation.kind === 'habit_update' && oldest) {
+        const oldP = oldest.payload as { habitId: string; input: Record<string, unknown> };
+        const newP = mutation.payload as { habitId: string; input: Record<string, unknown> };
+        nextMutation = {
+          ...mutation,
+          payload: {
+            habitId: newP.habitId,
+            input: { ...oldP.input, ...newP.input },
+          },
+        };
+      }
+
+      for (const item of matches) {
         await store.delete(item.id);
       }
     }
   }
-  await store.put(mutation);
+
+  await store.put(nextMutation);
   const count = await store.count();
   await tx.done;
   return count;
+}
+
+export async function remapHabitIdInDb(localId: string, serverHabit: Habit): Promise<void> {
+  const db = await getPaceDb();
+  const tx = db.transaction(['habits', 'checkins', 'pending_mutations'], 'readwrite');
+  const hStore = tx.objectStore('habits');
+  const cStore = tx.objectStore('checkins');
+  const mStore = tx.objectStore('pending_mutations');
+
+  await hStore.delete(localId);
+  await hStore.put(serverHabit);
+
+  const allCheckins = await cStore.getAll();
+  for (const ck of allCheckins) {
+    if (ck.habitId === localId) {
+      await cStore.put({ ...ck, habitId: serverHabit.id, userId: serverHabit.userId });
+    }
+  }
+
+  const allMuts = await mStore.getAll();
+  for (const m of allMuts) {
+    const p = m.payload as Record<string, unknown> | null;
+    if (p && p.habitId === localId) {
+      const nextDedupe = m.dedupeKey?.includes(localId)
+        ? m.dedupeKey.replace(localId, serverHabit.id)
+        : m.dedupeKey;
+      await mStore.put({
+        ...m,
+        dedupeKey: nextDedupe,
+        payload: { ...p, habitId: serverHabit.id },
+      });
+    }
+  }
+
+  await tx.done;
+}
+
+export async function cancelHabitMutationsInDb(habitId: string): Promise<{
+  hadUnsyncedCreate: boolean;
+  pendingCount: number;
+}> {
+  const db = await getPaceDb();
+  const tx = db.transaction('pending_mutations', 'readwrite');
+  const store = tx.objectStore('pending_mutations');
+  const all = await store.getAll();
+  let hadUnsyncedCreate = false;
+
+  for (const m of all) {
+    const p = m.payload as { localId?: string; habitId?: string } | null;
+    if (m.kind === 'habit_create' && p?.localId === habitId) {
+      hadUnsyncedCreate = true;
+      await store.delete(m.id);
+    } else if (p?.habitId === habitId) {
+      await store.delete(m.id);
+    }
+  }
+
+  const pendingCount = await store.count();
+  await tx.done;
+  return { hadUnsyncedCreate, pendingCount };
 }
 
 export async function listPendingMutations(): Promise<PendingMutation[]> {
@@ -151,13 +250,24 @@ export async function replaceAllData(
   habits: Habit[],
   checkins: Checkin[],
   weekStart: 0 | 1,
+  options: { onboardingCompleted?: boolean; clearPending?: boolean } = {},
 ): Promise<void> {
   const db = await getPaceDb();
-  const tx = db.transaction(['meta', 'habits', 'checkins'], 'readwrite');
+  const stores = options.clearPending
+    ? (['meta', 'habits', 'checkins', 'pending_mutations'] as const)
+    : (['meta', 'habits', 'checkins'] as const);
+  const tx = db.transaction([...stores], 'readwrite');
   await tx.objectStore('habits').clear();
   await tx.objectStore('checkins').clear();
+  if (options.clearPending) {
+    await tx.objectStore('pending_mutations').clear();
+  }
   for (const h of habits) await tx.objectStore('habits').put(h);
   for (const c of checkins) await tx.objectStore('checkins').put(c);
-  await tx.objectStore('meta').put({ key: 'app', onboardingCompleted: true, weekStart });
+  await tx.objectStore('meta').put({
+    key: 'app',
+    onboardingCompleted: options.onboardingCompleted ?? true,
+    weekStart,
+  });
   await tx.done;
 }

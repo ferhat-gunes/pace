@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { type KeyboardEvent, useRef } from 'react';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -20,6 +20,7 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   fullWidth = false,
 }: SegmentedControlProps<T>) {
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeIndex = Math.max(
     0,
     options.findIndex((o) => o.value === value),
@@ -37,7 +38,10 @@ export function SegmentedControl<T extends string>({
           ? options.length - 1
           : (idx + (e.key === 'ArrowRight' ? 1 : -1) + options.length) % options.length;
     const next = options[nextIdx];
-    if (next) onChange(next.value);
+    if (next) {
+      onChange(next.value);
+      buttonRefs.current[nextIdx]?.focus();
+    }
   };
 
   return (
@@ -55,25 +59,28 @@ export function SegmentedControl<T extends string>({
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 rounded-[calc(var(--radius-md)-4px)] bg-[var(--surface-elevated)] shadow-xs"
+          className="pointer-events-none absolute inset-y-0 left-0 rounded-[calc(var(--radius-md)-4px)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] shadow-xs"
           style={{
             width: `${100 / options.length}%`,
             transform: `translateX(${activeIndex * 100}%)`,
-            transition: 'transform 240ms var(--ease-spring-soft)',
+            transition: 'transform 200ms var(--ease-out)',
             willChange: 'transform',
           }}
         />
-        {options.map((opt) => {
+        {options.map((opt, idx) => {
           const active = opt.value === value;
           return (
             <button
               key={opt.value}
+              ref={(el) => {
+                buttonRefs.current[idx] = el;
+              }}
               type="button"
               role="tab"
               aria-selected={active}
               tabIndex={active ? 0 : -1}
               onClick={() => onChange(opt.value)}
-              className={`relative z-10 min-h-[36px] truncate rounded-[calc(var(--radius-md)-4px)] px-1.5 text-[12px] font-semibold cursor-pointer transition-colors duration-150 sm:px-2.5 sm:text-[13px] ${
+              className={`relative z-10 min-h-[40px] truncate rounded-[calc(var(--radius-md)-4px)] px-1.5 text-[12px] font-semibold cursor-pointer transition-colors duration-150 sm:px-2.5 sm:text-[13px] ${
                 active
                   ? 'text-[var(--text-primary)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -100,10 +107,10 @@ export function FilterChip({ label, selected, onClick }: FilterChipProps) {
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`pressable min-h-[36px] shrink-0 rounded-[var(--radius-pill)] border px-3.5 text-[13px] font-semibold cursor-pointer active:scale-95 ${
+      className={`pressable min-h-[38px] shrink-0 rounded-[var(--radius-pill)] border px-3.5 text-[13px] font-semibold cursor-pointer ${
         selected
           ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
-          : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+          : 'border-[var(--border-control)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
       }`}
     >
       {label}

@@ -1,21 +1,30 @@
 import type { D1Database } from '@cloudflare/workers-types';
+import type { AuthUser } from '@shared/schemas';
+
+export type { AuthUser };
+
+export interface CloudflareSendEmailBinding {
+  send(message: {
+    to: string | string[];
+    from: string | { email: string; name?: string };
+    subject: string;
+    text?: string;
+    html?: string;
+  }): Promise<{ messageId?: string }>;
+}
 
 export interface Env {
   DB: D1Database;
   AUTH_SECRET?: string;
   SESSION_SECRET?: string;
+  ALLOW_DEV_OTP?: string;
+  EMAIL?: CloudflareSendEmailBinding;
+  CF_ACCOUNT_ID?: string;
+  CF_EMAIL_API_TOKEN?: string;
+  MAIL_FROM?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
-}
-
-export interface AuthUser {
-  id: string;
-  email: string;
-  username: string | null;
-  displayName: string;
-  weekStart: 0 | 1;
-  timezone: string;
 }
 
 export interface AppBindings {

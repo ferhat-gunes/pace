@@ -1,69 +1,134 @@
-import {
-  Button,
-  IconButton,
-  InlineBanner,
-  SegmentedControl,
-  SurfaceCard,
-  TextInput,
-} from '@/components/ui';
+import { Button, IconButton, InlineBanner, SurfaceCard, TextInput } from '@/components/ui';
 import { useHabitStore } from '@/features/habits/store';
 import { ApiClientError } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  type LoginInput,
-  type RecoverPasswordInput,
-  type RegisterInput,
-  loginSchema,
-  recoverPasswordSchema,
-  registerSchema,
-} from '@shared/schemas';
+import { type LoginInput, emailSchema, loginSchema } from '@shared/schemas';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ArrowLeft, Check, Copy, Eye, EyeOff, KeyRound, LogIn } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, LogIn, Mail } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { useAuthStore } from './authStore';
 
+export const PENDING_REDIRECT_KEY = 'pace_pending_redirect';
+
+function isSafeInternalPath(path: string | undefined | null): path is string {
+  return Boolean(path?.startsWith('/') && !path.startsWith('//') && !path.startsWith('/\\'));
+}
+
 export function AuthPage() {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { redirect?: string };
+  const requestOtp = useAuthStore((s) => s.requestOtp);
+  const verifyOtp = useAuthStore((s) => s.verifyOtp);
   const login = useAuthStore((s) => s.login);
-  const register = useAuthStore((s) => s.register);
-  const recover = useAuthStore((s) => s.recover);
+  const user = useAuthStore((s) => s.user);
   const syncFromServer = useHabitStore((s) => s.syncFromServer);
-  const guestCount = useHabitStore((s) => s.habits.length);
+  const guestCount = useHabitStore((s) =>
+    user ? 0 : s.habits.filter((h) => h.userId === 'guest-local').length,
+  );
 
-  const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [mode, setMode] = useState<'otp' | 'password'>('otp');
+  const [otpStep, setOtpStep] = useState<'email' | 'code'>('email');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [devCodeHint, setDevCodeHint] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
-  const [recoverySaved, setRecoverySaved] = useState(false);
+
+  useEffect(() => {
+    if (isSafeInternalPath(search.redirect)) {
+      try {
+        sessionStorage.setItem(PENDING_REDIRECT_KEY, search.redirect);
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+  }, [search.redirect]);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = window.setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [cooldown]);
 
   const loginForm = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
 
-  const registerForm = useForm<RegisterInput>({
-    resolver: zodResolver(registerSchema),
-    defaultValues: { email: '', password: '' },
-  });
-
-  const recoverForm = useForm<RecoverPasswordInput>({
-    resolver: zodResolver(recoverPasswordSchema),
-    defaultValues: { email: '', recoveryCode: '', newPassword: '' },
-  });
-
   const finishAuth = async () => {
     await syncFromServer();
-    if (search.redirect?.startsWith('/')) {
-      void navigate({ to: search.redirect as '/' });
+    let target = search.redirect;
+    if (!target) {
+      try {
+        target = sessionStorage.getItem(PENDING_REDIRECT_KEY) ?? undefined;
+      } catch {
+        target = undefined;
+      }
+    }
+    try {
+      sessionStorage.removeItem(PENDING_REDIRECT_KEY);
+    } catch {
+      // ignore
+    }
+    if (isSafeInternalPath(target)) {
+      void navigate({ to: target as '/' });
     } else {
       void navigate({ to: '/' });
     }
   };
 
-  const handleLogin = loginForm.handleSubmit(async (data) => {
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    const parsed = emailSchema.safeParse(email);
+    if (!parsed.success) {
+      setFormError(parsed.error.issues[0]?.message ?? 'Geçerli bir e-posta adresi gir.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await requestOtp(parsed.data);
+      setEmail(parsed.data);
+      setOtpStep('code');
+      setCooldown(res.cooldownSec || 60);
+      setDevCodeHint(res.devCode ?? null);
+      toast.success('6 haneli kod e-postana gönderildi.');
+    } catch (err) {
+      setFormError(err instanceof ApiClientError ? err.message : 'Kod gönderilemedi.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    const clean = code.replace(/\D/g, '').slice(0, 6);
+    if (clean.length !== 6) {
+      setFormError('6 haneli doğrulama kodunu gir.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await verifyOtp(email, clean);
+      toast.success(
+        res.isNewUser
+          ? `Hoş geldin! Kullanıcı adın: @${res.user.username ?? 'pace'}`
+          : 'Tekrar hoş geldin.',
+      );
+      await finishAuth();
+    } catch (err) {
+      setFormError(err instanceof ApiClientError ? err.message : 'Kod doğrulanamadı.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePasswordLogin = loginForm.handleSubmit(async (data) => {
     setFormError(null);
     try {
       await login(data);
@@ -74,95 +139,16 @@ export function AuthPage() {
     }
   });
 
-  const handleRegister = registerForm.handleSubmit(async (data) => {
-    setFormError(null);
-    try {
-      const res = await register(data);
-      setRecoveryCode(res.recoveryCode);
-    } catch (err) {
-      setFormError(err instanceof ApiClientError ? err.message : 'Hesap oluşturulamadı.');
-    }
-  });
-
-  const handleRecover = recoverForm.handleSubmit(async (data) => {
-    setFormError(null);
-    try {
-      const res = await recover(data);
-      setRecoveryCode(res.recoveryCode);
-    } catch (err) {
-      setFormError(err instanceof ApiClientError ? err.message : 'Kurtarma işlemi başarısız.');
-    }
-  });
-
-  if (recoveryCode) {
-    return (
-      <div className="mx-auto flex max-w-[460px] flex-col gap-5 py-4">
-        <h1 className="text-[22px] font-bold text-[var(--text-primary)]">Kurtarma Kodunu Sakla</h1>
-        <InlineBanner tone="warning">
-          Bu tek kullanımlık kod şifreni unuttuğunda hesabını kurtarmanı sağlar. Tekrar gösterilmez.
-        </InlineBanner>
-        <SurfaceCard padding="lg" className="flex flex-col gap-4">
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3.5 font-mono-num text-[14px] font-semibold tracking-wide text-[var(--text-primary)] break-all">
-            {recoveryCode}
-          </div>
-          <Button
-            variant="secondary"
-            onClick={async () => {
-              await navigator.clipboard?.writeText(recoveryCode);
-              toast.success('Kurtarma kodu kopyalandı.');
-            }}
-          >
-            <Copy className="h-4 w-4" aria-hidden="true" />
-            <span>Kodu Kopyala</span>
-          </Button>
-          <label className="flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-secondary)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={recoverySaved}
-              onChange={(e) => setRecoverySaved(e.target.checked)}
-              className="h-4 w-4 accent-[var(--accent-primary)]"
-            />
-            <span>Kurtarma kodumu güvenli bir yere kaydettim.</span>
-          </label>
-          <Button size="lg" disabled={!recoverySaved} onClick={() => void finishAuth()}>
-            <Check className="h-4 w-4" aria-hidden="true" />
-            <span>Devam Et</span>
-          </Button>
-        </SurfaceCard>
-      </div>
-    );
-  }
-
   return (
     <div className="mx-auto flex max-w-[440px] flex-col gap-5 py-4">
       <div className="flex items-center gap-2">
         <IconButton label="Geri dön" onClick={() => void navigate({ to: '/' })}>
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          <ArrowLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </IconButton>
         <h1 className="text-[20px] font-bold text-[var(--text-primary)]">
-          {mode === 'login'
-            ? 'Giriş Yap'
-            : mode === 'register'
-              ? 'Hesap Oluştur'
-              : 'Şifre Kurtarma'}
+          {mode === 'otp' ? 'E-posta ile Giriş / Kayıt' : 'Şifre ile Giriş'}
         </h1>
       </div>
-
-      {mode !== 'recover' && (
-        <SegmentedControl<'login' | 'register'>
-          ariaLabel="Oturum türü"
-          fullWidth
-          value={mode}
-          onChange={(v) => {
-            setFormError(null);
-            setMode(v);
-          }}
-          options={[
-            { value: 'login', label: 'Giriş Yap' },
-            { value: 'register', label: 'Kayıt Ol' },
-          ]}
-        />
-      )}
 
       {guestCount > 0 && (
         <InlineBanner tone="info">
@@ -177,8 +163,93 @@ export function AuthPage() {
         </InlineBanner>
       )}
 
-      {mode === 'login' && (
-        <form onSubmit={handleLogin} noValidate>
+      {mode === 'otp' ? (
+        otpStep === 'email' ? (
+          <form onSubmit={handleSendOtp} noValidate>
+            <SurfaceCard padding="lg" className="flex flex-col gap-4">
+              <TextInput
+                label="E-posta"
+                type="email"
+                autoComplete="email"
+                placeholder="ornek@eposta.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                hint="Kayıtlı değilsen otomatik hesap açılır; şifre gerekmez."
+              />
+              <Button type="submit" size="lg" loading={busy}>
+                <Mail className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Doğrulama Kodu Gönder</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setFormError(null);
+                  loginForm.setValue('email', email);
+                  setMode('password');
+                }}
+              >
+                <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Şifre ile gir</span>
+              </Button>
+            </SurfaceCard>
+          </form>
+        ) : (
+          <form onSubmit={handleVerifyOtp} noValidate>
+            <SurfaceCard padding="lg" className="flex flex-col gap-4">
+              <p className="text-[13px] text-[var(--text-secondary)]">
+                <strong>{email}</strong> adresine gönderilen 6 haneli kodu gir. Gelmediyse spam
+                klasörünü kontrol et.
+              </p>
+              {devCodeHint && (
+                <InlineBanner tone="info">
+                  Yerel geliştirme kodu: <strong className="font-mono-num">{devCodeHint}</strong>
+                </InlineBanner>
+              )}
+              <TextInput
+                label="6 Haneli Kod"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                placeholder="123456"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className="font-mono-num text-center text-[18px] tracking-[0.25em]"
+              />
+              <Button type="submit" size="lg" loading={busy}>
+                <LogIn className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Doğrula ve Devam Et</span>
+              </Button>
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={cooldown > 0 || busy}
+                  onClick={(e) => void handleSendOtp(e)}
+                >
+                  {cooldown > 0 ? `Tekrar gönder (${cooldown}s)` : 'Kodu tekrar gönder'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setOtpStep('email');
+                    setCode('');
+                    setFormError(null);
+                  }}
+                >
+                  E-postayı değiştir
+                </Button>
+              </div>
+            </SurfaceCard>
+          </form>
+        )
+      ) : (
+        <form onSubmit={handlePasswordLogin} noValidate>
           <SurfaceCard padding="lg" className="flex flex-col gap-4">
             <TextInput
               label="E-posta"
@@ -208,7 +279,7 @@ export function AuthPage() {
               </button>
             </div>
             <Button type="submit" size="lg" loading={loginForm.formState.isSubmitting}>
-              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <LogIn className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>Giriş Yap</span>
             </Button>
             <Button
@@ -217,70 +288,12 @@ export function AuthPage() {
               size="sm"
               onClick={() => {
                 setFormError(null);
-                setMode('recover');
+                setMode('otp');
+                setOtpStep('email');
               }}
             >
-              Şifremi unuttum · Kurtarma kodu kullan
-            </Button>
-          </SurfaceCard>
-        </form>
-      )}
-
-      {mode === 'register' && (
-        <form onSubmit={handleRegister} noValidate>
-          <SurfaceCard padding="lg" className="flex flex-col gap-4">
-            <TextInput
-              label="E-posta"
-              type="email"
-              autoComplete="email"
-              placeholder="ornek@eposta.com"
-              error={registerForm.formState.errors.email?.message}
-              {...registerForm.register('email')}
-            />
-            <TextInput
-              label="Şifre"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="new-password"
-              placeholder="En az 8 karakter"
-              error={registerForm.formState.errors.password?.message}
-              {...registerForm.register('password')}
-            />
-            <Button type="submit" size="lg" loading={registerForm.formState.isSubmitting}>
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>Hesap Oluştur</span>
-            </Button>
-          </SurfaceCard>
-        </form>
-      )}
-
-      {mode === 'recover' && (
-        <form onSubmit={handleRecover} noValidate>
-          <SurfaceCard padding="lg" className="flex flex-col gap-4">
-            <TextInput
-              label="E-posta"
-              type="email"
-              error={recoverForm.formState.errors.email?.message}
-              {...recoverForm.register('email')}
-            />
-            <TextInput
-              label="Kurtarma Kodu"
-              placeholder="XXXXXXXX-XXXXXXXX-..."
-              error={recoverForm.formState.errors.recoveryCode?.message}
-              {...recoverForm.register('recoveryCode')}
-            />
-            <TextInput
-              label="Yeni Şifre"
-              type="password"
-              placeholder="En az 8 karakter"
-              error={recoverForm.formState.errors.newPassword?.message}
-              {...recoverForm.register('newPassword')}
-            />
-            <Button type="submit" size="lg" loading={recoverForm.formState.isSubmitting}>
-              <KeyRound className="h-4 w-4" aria-hidden="true" />
-              <span>Şifreyi Sıfırla</span>
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setMode('login')}>
-              Giriş ekranına dön
+              <Mail className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>E-posta koduyla giriş yap</span>
             </Button>
           </SurfaceCard>
         </form>

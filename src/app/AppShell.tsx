@@ -1,11 +1,11 @@
-import { IconButton, SyncStatusDot } from '@/components/ui';
+import { registerSW } from 'virtual:pwa-register';
+import { SyncStatusDot, iconButtonClasses } from '@/components/ui';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useHabitStore } from '@/features/habits/store';
-import { notificationsApi } from '@/lib/api';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { BarChart3, Bell, CalendarCheck2, ListChecks, Plus, User, Users } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 
 const PRIMARY_NAV = [
   { to: '/' as const, label: 'Bugün', shortLabel: 'Bugün', icon: CalendarCheck2 },
@@ -19,60 +19,76 @@ const CHROMELESS_PREFIXES = ['/onboarding', '/auth', '/habits/new'];
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const syncState = useHabitStore((s) => s.syncState);
+  const hydrate = useHabitStore((s) => s.hydrate);
   const flushPendingQueue = useHabitStore((s) => s.flushPendingQueue);
   const syncFromServer = useHabitStore((s) => s.syncFromServer);
   const checkSession = useAuthStore((s) => s.checkSession);
+  const refreshUnread = useAuthStore((s) => s.refreshUnread);
   const user = useAuthStore((s) => s.user);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const unreadCount = useAuthStore((s) => s.unreadCount);
 
   useEffect(() => {
-    const refreshUnread = () => {
-      if (!useAuthStore.getState().user) {
-        setUnreadCount(0);
-        return;
-      }
-      notificationsApi
-        .list()
-        .then((res) =>
-          setUnreadCount(res.unreadCount ?? res.notifications.filter((n) => !n.readAt).length),
-        )
-        .catch(() => {});
-    };
-
-    void checkSession().then((u) => {
-      if (u) {
-        void syncFromServer();
-        refreshUnread();
-      }
+    const updateSW = registerSW({
+      immediate: true,
+      onNeedRefresh() {
+        toast('Yeni sürüm hazır', {
+          duration: Number.POSITIVE_INFINITY,
+          action: {
+            label: 'Yenile',
+            onClick: () => void updateSW(true),
+          },
+        });
+      },
     });
+  }, []);
 
-    const onOnline = () => void flushPendingQueue();
-    const onVisible = () => {
+  useEffect(() => {
+    let active = true;
+    const bootstrap = async () => {
+      await hydrate();
+      if (!active) return;
+      const u = await checkSession();
+      if (!active || !u) return;
+      await syncFromServer();
+      await refreshUnread();
+    };
+    void bootstrap();
+
+    const onOnline = async () => {
+      const u = await checkSession();
+      if (u) {
+        await flushPendingQueue();
+        await syncFromServer();
+        await refreshUnread();
+      }
+    };
+    const onVisible = async () => {
       if (document.visibilityState === 'visible') {
-        void flushPendingQueue();
-        refreshUnread();
+        await flushPendingQueue();
+        await refreshUnread();
       }
     };
 
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      active = false;
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [checkSession, flushPendingQueue, syncFromServer]);
+  }, [hydrate, checkSession, flushPendingQueue, syncFromServer, refreshUnread]);
 
   const activeTabIndex = PRIMARY_NAV.findIndex((item) => item.to === pathname);
   const prevTabIndexRef = useRef(activeTabIndex);
-  const prevTabIndex = prevTabIndexRef.current;
-  const tabTransitionClass =
-    activeTabIndex !== -1 && prevTabIndex !== -1 && activeTabIndex !== prevTabIndex
-      ? activeTabIndex > prevTabIndex
-        ? 'tab-enter-right'
-        : 'tab-enter-left'
-      : 'tab-enter';
+  const [tabTransitionClass, setTabTransitionClass] = useState('tab-enter');
 
   useEffect(() => {
+    const prev = prevTabIndexRef.current;
+    if (activeTabIndex !== -1 && prev !== -1 && activeTabIndex !== prev) {
+      setTabTransitionClass(activeTabIndex > prev ? 'tab-enter-right' : 'tab-enter-left');
+    } else {
+      setTabTransitionClass('tab-enter');
+    }
     prevTabIndexRef.current = activeTabIndex;
   }, [activeTabIndex]);
 
@@ -104,9 +120,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
               <Link
                 to="/habits/new"
-                className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[var(--accent-primary)] px-4 text-[14px] font-semibold text-[var(--on-accent-primary)] hover:bg-[var(--accent-primary-hover)]"
+                className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-4 text-[14px] font-semibold text-[var(--on-accent-primary)] hover:bg-[var(--accent-primary-hover)]"
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
+                <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
                 <span>Yeni Alışkanlık</span>
               </Link>
 
@@ -187,10 +203,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
               <div className="flex items-center gap-1">
                 <SyncStatusDot state={syncState} />
-                <Link to="/notifications" aria-label="Bildirimler" className="relative">
-                  <IconButton label="Bildirimler" className="pointer-events-none">
-                    <Bell className="h-5 w-5" aria-hidden="true" />
-                  </IconButton>
+                <Link
+                  to="/notifications"
+                  aria-label="Bildirimler"
+                  className={iconButtonClasses('ghost', 'relative')}
+                >
+                  <Bell className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                   {unreadCount > 0 && (
                     <span
                       aria-hidden="true"
@@ -229,10 +247,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Mobil Yüzen Hap Navigasyon + Ayrık + FAB (< 1024px) */}
         {isPrimaryTab && (
-          <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-center gap-3 px-4 pb-[calc(14px+env(safe-area-inset-bottom))] pt-2 lg:hidden">
+          <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-center gap-2.5 px-3 pb-[calc(14px+env(safe-area-inset-bottom))] pt-2 lg:hidden">
             <nav
               aria-label="Alt gezinme"
-              className="glass-surface w-full max-w-[320px] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-[var(--shadow-float)]"
+              className="glass-surface w-full max-w-[340px] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-glass)] bg-[var(--surface-elevated)] p-1.5 shadow-[var(--shadow-float)]"
             >
               <div className="relative grid grid-cols-4">
                 <span
@@ -241,7 +259,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   style={{
                     width: '25%',
                     transform: `translateX(${Math.max(0, activeTabIndex) * 100}%)`,
-                    transition: 'transform 260ms var(--ease-spring-soft)',
+                    transition: 'transform 200ms var(--ease-out)',
                     willChange: 'transform',
                   }}
                 />
@@ -254,7 +272,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       to={item.to}
                       aria-label={item.label}
                       aria-current={active ? 'page' : undefined}
-                      className={`relative z-10 flex h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-pill)] px-1 text-[10.5px] font-semibold transition-colors duration-200 ${
+                      className={`relative z-10 flex h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-pill)] px-1 text-[10.5px] font-semibold transition-colors duration-150 ${
                         active
                           ? 'text-[var(--on-accent-primary)]'
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -264,8 +282,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                         className="h-[18px] w-[18px] shrink-0"
                         strokeWidth={active ? 2.25 : 1.75}
                         style={{
-                          transform: active ? 'translateY(-1px) scale(1.12)' : 'scale(1)',
-                          transition: 'transform 240ms var(--ease-spring)',
+                          transform: active ? 'translateY(-1px) scale(1.06)' : 'scale(1)',
+                          transition: 'transform 180ms var(--ease-out)',
                         }}
                         aria-hidden="true"
                       />
@@ -279,10 +297,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               to="/habits/new"
               aria-label="Yeni alışkanlık ekle"
-              className="fab-spring flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-streak)] text-[var(--on-accent-streak)] shadow-[var(--shadow-float)] hover:bg-[var(--accent-streak-hover)]"
+              className="fab-spring flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] text-[var(--on-accent-primary)] shadow-[var(--shadow-float)] hover:bg-[var(--accent-primary-hover)]"
             >
               <Plus
-                className="fab-plus h-6 w-6 transition-transform duration-200 ease-[var(--ease-spring)]"
+                className="fab-plus h-6 w-6 transition-transform duration-200 ease-[var(--ease-out)]"
                 strokeWidth={2.25}
                 aria-hidden="true"
               />

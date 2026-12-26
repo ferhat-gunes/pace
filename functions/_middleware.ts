@@ -22,6 +22,10 @@ export async function onRequest(
   if (context.request.url.startsWith('https://')) {
     headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
+  const pathname = new URL(context.request.url).pathname;
+  if (pathname.startsWith('/api/')) {
+    headers.set('Cache-Control', 'no-store');
+  }
   return new Response(response.body as unknown as BodyInit, {
     status: response.status,
     statusText: response.statusText,

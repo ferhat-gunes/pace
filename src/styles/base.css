@@ -1,7 +1,9 @@
 @import "tailwindcss";
 @import "@fontsource-variable/urbanist";
-@import "@fontsource/jetbrains-mono/500.css";
-@import "@fontsource/jetbrains-mono/600.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource/jetbrains-mono/latin-600.css";
+@import "@fontsource/jetbrains-mono/latin-ext-500.css";
+@import "@fontsource/jetbrains-mono/latin-ext-600.css";
 @import "./tokens.css";
 
 @theme {
@@ -34,10 +36,6 @@
   }
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
 .font-mono-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -51,7 +49,7 @@
 @keyframes pace-tab-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -62,7 +60,7 @@
 @keyframes pace-slide-from-right {
   from {
     opacity: 0;
-    transform: translateX(14px);
+    transform: translateX(8px);
   }
   to {
     opacity: 1;
@@ -73,7 +71,7 @@
 @keyframes pace-slide-from-left {
   from {
     opacity: 0;
-    transform: translateX(-14px);
+    transform: translateX(-8px);
   }
   to {
     opacity: 1;
@@ -84,11 +82,11 @@
 @keyframes pace-item-in {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -204,22 +202,22 @@
 @keyframes pace-dialog-in {
   from {
     opacity: 0;
-    transform: scale(0.95) translateY(8px);
+    transform: scale(0.96);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: scale(1);
   }
 }
 
 @keyframes pace-dialog-out {
   from {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: scale(1);
   }
   to {
     opacity: 0;
-    transform: scale(0.96) translateY(4px);
+    transform: scale(0.96);
   }
 }
 
@@ -242,63 +240,60 @@
 }
 
 .tab-enter {
-  animation: pace-tab-enter 200ms var(--ease-out) both;
+  animation: pace-tab-enter 130ms var(--ease-out) both;
 }
 
 .tab-enter-right {
-  animation: pace-slide-from-right 200ms var(--ease-out) both;
+  animation: pace-slide-from-right 130ms var(--ease-out) both;
 }
 
 .tab-enter-left {
-  animation: pace-slide-from-left 200ms var(--ease-out) both;
+  animation: pace-slide-from-left 130ms var(--ease-out) both;
 }
 
 .stagger-list > * {
-  animation: pace-item-in 240ms var(--ease-out) both;
+  animation: pace-item-in 180ms var(--ease-out) both;
 }
 
 .stagger-list > :nth-child(1) {
   animation-delay: 0ms;
 }
 .stagger-list > :nth-child(2) {
-  animation-delay: 32ms;
+  animation-delay: 20ms;
 }
 .stagger-list > :nth-child(3) {
-  animation-delay: 64ms;
+  animation-delay: 40ms;
 }
 .stagger-list > :nth-child(4) {
-  animation-delay: 96ms;
+  animation-delay: 60ms;
 }
 .stagger-list > :nth-child(5) {
-  animation-delay: 128ms;
+  animation-delay: 80ms;
 }
-.stagger-list > :nth-child(6) {
-  animation-delay: 160ms;
-}
-.stagger-list > :nth-child(n + 7) {
-  animation-delay: 192ms;
+.stagger-list > :nth-child(n + 6) {
+  animation-delay: 90ms;
 }
 
 .check-pop {
-  animation: pace-check-pop 320ms var(--ease-spring);
+  animation: pace-check-pop 280ms var(--ease-spring);
 }
 
 .check-ripple {
-  animation: pace-check-ripple 440ms var(--ease-out) forwards;
+  animation: pace-check-ripple 260ms var(--ease-out) forwards;
 }
 
 .ring-celebrate {
-  animation: pace-ring-celebrate 420ms var(--ease-spring);
+  animation: pace-ring-celebrate 380ms var(--ease-spring);
 }
 
 .flame-alive {
-  animation: pace-flame-alive 2.4s ease-in-out infinite;
+  animation: pace-flame-alive 420ms var(--ease-out) 1;
   transform-origin: center bottom;
 }
 
 .stepper-bump {
   display: inline-block;
-  animation: pace-stepper-bump 200ms var(--ease-spring);
+  animation: pace-stepper-bump 180ms var(--ease-spring);
 }
 
 .skeleton-shimmer,
@@ -307,8 +302,7 @@
   overflow: hidden;
 }
 
-.skeleton-shimmer::after,
-.progress-shimmer::after {
+.skeleton-shimmer::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -318,8 +312,18 @@
   pointer-events: none;
 }
 
+.progress-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+  animation: pace-shimmer-sweep 500ms var(--ease-out) 1 forwards;
+  pointer-events: none;
+}
+
 .popover-content[data-state="open"] {
-  animation: pace-popover-in 160ms var(--ease-out) both;
+  animation: pace-popover-in var(--dur-popover) var(--ease-out) both;
 }
 
 .popover-content[data-state="closed"] {

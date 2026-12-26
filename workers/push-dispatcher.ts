@@ -54,6 +54,7 @@ function isWithinQuietHours(hhmm: string, quietStart: string, quietEnd: string) 
 async function dispatchDueDailyPushes(env: PushEnv) {
   if (!env?.DB) return { sent: 0 };
 
+  const utcMinDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   const { results } = await env.DB.prepare(
     `SELECT
        np.user_id,
@@ -68,35 +69,83 @@ async function dispatchDueDailyPushes(env: PushEnv) {
        ps.auth
      FROM notification_preferences np
      JOIN push_subscriptions ps ON ps.user_id = np.user_id
-     WHERE np.daily_enabled = 1`,
-  ).all<DueRow>();
+     WHERE np.daily_enabled = 1
+       AND (np.last_sent_date IS NULL OR np.last_sent_date <= ?)
+     LIMIT 400`,
+  )
+    .bind(utcMinDate)
+    .all<DueRow>();
+
+  const byUser = new Map<string, DueRow[]>();
+  for (const row of results ?? []) {
+    const list = byUser.get(row.user_id) ?? [];
+    list.push(row);
+    byUser.set(row.user_id, list);
+  }
 
   let sent = 0;
-  for (const row of results ?? []) {
-    const clock = localClockForTz(row.timezone);
-    if (row.last_sent_date === clock.date) continue;
-    if (clock.hhmm < (row.reminder_time || '20:00')) continue;
-    if (isWithinQuietHours(clock.hhmm, row.quiet_start, row.quiet_end)) continue;
+  for (const [userId, userSubs] of byUser.entries()) {
+    const primary = userSubs[0];
+    if (!primary) continue;
+    const clock = localClockForTz(primary.timezone);
+    if (primary.last_sent_date === clock.date) continue;
+    if (clock.hhmm < (primary.reminder_time || '20:00')) continue;
+    if (isWithinQuietHours(clock.hhmm, primary.quiet_start, primary.quiet_end)) continue;
 
-    const result = await sendWebPush(
-      { endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth },
-      {
-        title: 'PACE — Günlük Hatırlatma',
-        body: 'Bugünkü alışkanlıklarını tamamlamak için sakin bir an.',
-        url: '/',
-        tag: `daily-${clock.date}`,
-      },
-      env,
-    );
+    const pendingHabits = await env.DB.prepare(
+      `SELECT COUNT(*) AS cnt FROM habits h
+       WHERE h.user_id = ? AND h.paused = 0 AND h.archived_at IS NULL
+         AND h.start_date <= ?
+         AND NOT EXISTS (
+           SELECT 1 FROM checkins ck
+           WHERE ck.habit_id = h.id AND ck.habit_date = ? AND ck.deleted = 0
+             AND ((h.direction = 'at_most' AND ck.value <= h.target)
+               OR (h.direction = 'at_least' AND ck.value >= CASE WHEN h.tracking = 'check' THEN 1 ELSE h.target END))
+         )`,
+    )
+      .bind(userId, clock.date, clock.date)
+      .first<{ cnt: number }>();
 
-    if (result.expired) {
-      await env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(row.sub_id).run();
-    } else if (result.sent) {
-      sent++;
+    const count = pendingHabits?.cnt ?? 0;
+    if (count === 0) continue;
+
+    const body =
+      count === 1
+        ? 'Bugün için 1 alışkanlığın seni bekliyor.'
+        : `Bugün için ${count} alışkanlığın kaldı.`;
+
+    let anySent = false;
+    for (const row of userSubs) {
+      try {
+        const result = await sendWebPush(
+          { endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth },
+          {
+            title: 'PACE — Günlük Özet',
+            body,
+            url: '/',
+            tag: `daily-${clock.date}`,
+          },
+          env,
+        );
+
+        if (result.expired) {
+          await env.DB.prepare('DELETE FROM push_subscriptions WHERE id = ?')
+            .bind(row.sub_id)
+            .run();
+        } else if (result.sent) {
+          sent++;
+          anySent = true;
+        }
+      } catch (err) {
+        console.error(`Push failed for sub ${row.sub_id}:`, err);
+      }
+    }
+
+    if (anySent) {
       await env.DB.prepare(
         'UPDATE notification_preferences SET last_sent_date = ? WHERE user_id = ?',
       )
-        .bind(clock.date, row.user_id)
+        .bind(clock.date, userId)
         .run();
     }
   }

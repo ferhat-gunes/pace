@@ -1,36 +1,58 @@
-import { Button, EmptyState, IconButton, SkeletonLoader, SurfaceCard } from '@/components/ui';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  SkeletonLoader,
+  SurfaceCard,
+} from '@/components/ui';
 import { useAuthStore } from '@/features/auth/authStore';
-import { type NotificationItem, notificationsApi } from '@/lib/api';
+import { ApiClientError, type NotificationItem, notificationsApi } from '@/lib/api';
 import { localDateIso } from '@shared/domain';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, Bell, CheckCheck, Sparkles, UserPlus, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+const TIME_FORMAT = new Intl.DateTimeFormat('tr-TR', {
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 function groupLabel(createdAt: string): 'BUGÜN' | 'DÜN' | 'DAHA ÖNCE' {
+  const dt = new Date(createdAt);
+  const localDay = Number.isNaN(dt.getTime()) ? createdAt.slice(0, 10) : localDateIso(dt);
   const today = localDateIso();
-  const datePart = createdAt.slice(0, 10);
-  if (datePart === today) return 'BUGÜN';
+  if (localDay === today) return 'BUGÜN';
   const yesterdayDate = new Date();
   yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-  if (datePart === localDateIso(yesterdayDate)) return 'DÜN';
+  if (localDay === localDateIso(yesterdayDate)) return 'DÜN';
   return 'DAHA ÖNCE';
+}
+
+function formatLocalTime(createdAt: string): string {
+  const dt = new Date(createdAt);
+  if (Number.isNaN(dt.getTime())) return createdAt.slice(11, 16);
+  return TIME_FORMAT.format(dt);
 }
 
 export function NotificationsPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
+  const clearUnread = useAuthStore((s) => s.clearUnread);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await notificationsApi.list();
       setItems(res.notifications);
-    } catch {
-      // ignore offline
+    } catch (err) {
+      setErrorMsg(err instanceof ApiClientError ? err.message : 'Bildirimler yüklenemedi.');
     } finally {
       setLoading(false);
     }
@@ -42,9 +64,14 @@ export function NotificationsPage() {
 
   const handleReadAll = async () => {
     if (!user) return;
-    await notificationsApi.readAll().catch(() => {});
-    setItems((prev) => prev.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })));
-    toast.success('Tüm bildirimler okundu işaretlendi.');
+    try {
+      await notificationsApi.readAll();
+      setItems((prev) => prev.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })));
+      clearUnread();
+      toast.success('Tüm bildirimler okundu işaretlendi.');
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : 'Bildirimler güncellenemedi.');
+    }
   };
 
   const groups: Array<'BUGÜN' | 'DÜN' | 'DAHA ÖNCE'> = ['BUGÜN', 'DÜN', 'DAHA ÖNCE'];
@@ -54,13 +81,13 @@ export function NotificationsPage() {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <IconButton label="Geri dön" onClick={() => void navigate({ to: '/' })}>
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            <ArrowLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
           <h1 className="text-[20px] font-bold text-[var(--text-primary)]">Bildirimler</h1>
         </div>
         {items.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => void handleReadAll()}>
-            <CheckCheck className="h-4 w-4" aria-hidden="true" />
+            <CheckCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>Tümünü Okundu İşaretle</span>
           </Button>
         )}
@@ -68,6 +95,8 @@ export function NotificationsPage() {
 
       {loading ? (
         <SkeletonLoader count={3} />
+      ) : errorMsg ? (
+        <ErrorState message={errorMsg} onRetry={() => void load()} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={<Bell className="h-6 w-6" aria-hidden="true" />}
@@ -115,7 +144,7 @@ export function NotificationsPage() {
                         className="flex items-start gap-3 rounded-[var(--radius-md)] px-3 py-3 text-left hover:bg-[var(--surface-subtle)] cursor-pointer"
                       >
                         <div className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface-subtle)] text-[var(--accent-primary)]">
-                          <Icon className="h-4 w-4" aria-hidden="true" />
+                          <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                           {!n.readAt && (
                             <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-streak)]" />
                           )}
@@ -125,7 +154,7 @@ export function NotificationsPage() {
                             {msg}
                           </p>
                           <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
-                            {n.createdAt.slice(11, 16)}
+                            {formatLocalTime(n.createdAt)}
                           </span>
                         </div>
                       </button>

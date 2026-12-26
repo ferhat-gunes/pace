@@ -28,40 +28,26 @@ flowchart TD
 
 ---
 
-## 2. Kayıt, Giriş ve Misafir Veri Aktarımı (`/auth` -> `/`)
+## 2. Kayıt, Giriş (Varsayılan E-posta OTP + Opsiyonel Şifre) ve Misafir Veri Aktarımı (`/auth` -> `/`)
 
 ```mermaid
 flowchart TD
-  AuthEntry(["/auth Ekranı"]) --> Mode{"Sekme Seçimi"}
-  Mode -- "Giriş Yap" --> LoginForm["E-posta + Şifre Gir"]
-  Mode -- "Kayıt Ol" --> RegForm["E-posta + Şifre (8+ krk) Gir"]
-  Mode -- "Şifremi Unuttum" --> RecForm["E-posta + Kurtarma Kodu + Yeni Şifre"]
+  AuthEntry(["/auth Ekranı"]) --> Mode{"Yöntem"}
+  Mode -- "Varsayılan: 6 Haneli E-posta Kodu" --> SendOTP["E-posta Gir -> POST /api/v1/auth/otp/request"]
+  SendOTP --> VerifyOTP["6 Haneli Kod Gir -> POST /api/v1/auth/otp/verify"]
+  Mode -- "İsteğe Bağlı: Şifre ile Gir" --> LoginForm["E-posta + Şifre -> POST /api/v1/auth/login"]
 
-  LoginForm --> ValidateL{"İstemci Zod Doğrulama"}
-  RegForm --> ValidateR{"İstemci Zod Doğrulama"}
-  ValidateL -- "Hata" --> FieldErr["Alan Altı Inline Hata + İlk Hatalı Alana Odak"]
-  ValidateR -- "Hata" --> FieldErr
+  VerifyOTP -- "Hata / Süre Doldu" --> ApiErr["Inline Hata · Tekrar Gönder (60sn)"]
+  LoginForm -- "401 / 429" --> ApiErr
 
-  ValidateL -- "Geçerli" --> PostLogin["POST /api/v1/auth/login"]
-  ValidateR -- "Geçerli" --> PostReg["POST /api/v1/auth/register"]
-  RecForm --> PostRec["POST /api/v1/auth/recover"]
-
-  PostLogin -- "401 / 429" --> ApiErr["Inline Hata: Bilgiler hatalı veya çok fazla deneme"]
-  PostReg -- "409" --> EmailTaken["Inline Hata: Bu e-posta zaten kayıtlı"]
-  PostRec -- "400" --> RecErr["Inline Hata: Kurtarma kodu geçersiz"]
-
-  PostLogin -- "200 OK" --> CheckGuest{"Yerel Misafir Verisi Var mı?"}
-  PostReg -- "201 Created" --> ShowRecovery["Kurtarma Kodunu Göster ve Onaylat"]
-  ShowRecovery --> CheckGuest
-  PostRec -- "200 OK" --> CheckGuest
+  VerifyOTP -- "200 OK (Yeni Kullanıcı)" --> AutoHandle["Otomatik Benzersiz @kullaniciadi Ata"]
+  VerifyOTP -- "200 OK (Mevcut)" --> CheckGuest{"Yerel Misafir Verisi Var mı?"}
+  LoginForm -- "200 OK" --> CheckGuest
+  AutoHandle --> CheckGuest
 
   CheckGuest -- "Hayır" --> CheckInvite{"Bekleyen /invite/:token Var mı?"}
-  CheckGuest -- "Evet" --> MigrateModal["Modal: X Yerel Alışkanlığı Hesaba Aktar?"]
-  MigrateModal -- "Onayla ve Aktar" --> PostImport["POST /api/v1/sync/migrate-guest"]
-  PostImport -- "200 OK" --> ClearGuest["Yerel Misafir Bayrağını Temizle"]
-  PostImport -- "Hata" --> RetryMigrate["Misafir Verisi Korunur · Tekrar Dene"]
-  ClearGuest --> CheckInvite
-  MigrateModal -- "Cihazda Tut" --> CheckInvite
+  CheckGuest -- "Evet" --> MigrateBanner["Banner: Tümünü Aktar / Aynı Adları Atla / Cihazda Tut"]
+  MigrateBanner --> CheckInvite
 
   CheckInvite -- "Evet" --> InviteView["Ekran: Davet Önizleme (/invite/:token)"]
   CheckInvite -- "Hayır" --> Today["Ekran: Bugün (/)"]
@@ -69,21 +55,17 @@ flowchart TD
 
 ---
 
-## 3. Profil Oluşturma ve `@kullaniciadi` Belirleme
+## 3. `@kullaniciadi` Yönetimi (Otomatik Atama + Onaylı 1 Kez Değişim)
 
 ```mermaid
 flowchart TD
-  Trigger(["/profile veya Sosyal Davet Aksiyonu"]) --> HasUser{"Oturum Açık mı?"}
-  HasUser -- "Hayır (Misafir)" --> Auth["/auth Ekranına Yönlendir"]
-  HasUser -- "Evet" --> HasHandle{"@kullaniciadi Tanımlı mı?"}
-  HasHandle -- "Evet" --> ProfilePage["Ekran: /settings/profile"]
-  HasHandle -- "Hayır" --> HandleSheet["Bottom Sheet / Form: @kullaniciadi Belirle"]
-  HandleSheet --> InputHandle["3-24 krk (a-z, 0-9, _) Gir"]
-  InputHandle --> PatchProfile["PATCH /api/v1/profile"]
-  PatchProfile -- "409 Çakışma" --> HandleTaken["Inline Hata: Bu kullanıcı adı alınmış"]
-  PatchProfile -- "400 Geçersiz" --> HandleInvalid["Inline Hata: Yalnızca küçük harf, rakam ve _"]
-  PatchProfile -- "200 OK" --> ProfileSaved["Toast: Profil güncellendi"]
-  ProfileSaved --> ReturnFlow["Önceki Akışa Dön (Sosyal veya Profil)"]
+  Signup(["Kayıt Tamamlandı"]) --> Auto["Otomatik @kullaniciadi Atanır (Sosyalde Engel Yok)"]
+  Auto --> ProfileSettings["Ayarlar > Profil (/settings/profile)"]
+  ProfileSettings --> ChangedBefore{"Daha Önce Değiştirildi mi?"}
+  ChangedBefore -- "Evet" --> Locked["Alan Kilitli (usernameChangedAt dolu)"]
+  ChangedBefore -- "Hayır" --> Edit["Yeni @kullaniciadi Gir"]
+  Edit --> Confirm["ConfirmationDialog: Sadece 1 kez değiştirilebilir"]
+  Confirm -- "Onayla" --> PatchProfile["PATCH /api/v1/profile -> Kalıcı Sabitlenir"]
 ```
 
 ---

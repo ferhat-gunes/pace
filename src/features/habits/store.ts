@@ -1,6 +1,6 @@
 import { useAuthStore } from '@/features/auth/authStore';
 import { ApiClientError, habitsApi } from '@/lib/api';
-import { STARTER_PRESETS, localDateIso } from '@shared/domain';
+import { STARTER_PRESETS, localDateIso, settingsAt } from '@shared/domain';
 import {
   type Checkin,
   type CreateHabitInput,
@@ -12,11 +12,13 @@ import {
 } from '@shared/schemas';
 import { create } from 'zustand';
 import {
+  cancelHabitMutationsInDb,
   enqueueCoalescedMutation,
   listPendingMutations,
   loadPersistedState,
   putCheckin,
   putHabit,
+  remapHabitIdInDb,
   removeHabit,
   removePendingMutation,
   replaceAllData,
@@ -31,6 +33,8 @@ export interface SyncConflictInfo {
   habitName: string;
   day: string;
   localValue: number;
+  localNote: string;
+  localDeleted: boolean;
   serverRevision: number;
   serverValue?: number;
 }
@@ -58,13 +62,21 @@ interface HabitStoreState {
   togglePause: (habitId: string) => Promise<void>;
   archiveHabit: (habitId: string) => Promise<void>;
   restoreHabit: (habitId: string) => Promise<void>;
+  resetBiriken: (habitId: string) => Promise<void>;
   deleteHabit: (habitId: string) => Promise<void>;
-  setCheckin: (habitId: string, day: string, value: number, note?: string) => Promise<Checkin>;
-  syncFromServer: () => Promise<void>;
+  setCheckin: (
+    habitId: string,
+    day: string,
+    value: number,
+    note?: string,
+    explicitDeleted?: boolean,
+  ) => Promise<Checkin>;
+  deleteCheckin: (habitId: string, day: string) => Promise<Checkin>;
+  syncFromServer: (options?: { forceReplace?: boolean }) => Promise<void>;
   flushPendingQueue: () => Promise<void>;
   resolveConflictKeepLocal: () => Promise<void>;
   resolveConflictUseServer: () => Promise<void>;
-  migrateGuestToCloud: () => Promise<void>;
+  migrateGuestToCloud: (skipDuplicateNames?: boolean) => Promise<void>;
   dismissMigrationBanner: () => void;
   exportBackup: () => PaceBackup;
   importBackup: (rawJson: string) => Promise<{ habitsCount: number; checkinsCount: number }>;
@@ -72,6 +84,9 @@ interface HabitStoreState {
 }
 
 const GUEST_USER_ID = 'guest-local';
+
+let hydrateInFlight: Promise<void> | null = null;
+let flushInFlight: Promise<void> | null = null;
 
 export const useHabitStore = create<HabitStoreState>((set, get) => ({
   hydrated: false,
@@ -87,23 +102,30 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   storageError: null,
 
   hydrate: async () => {
-    try {
-      const { meta, habits, checkins, pendingCount } = await loadPersistedState();
-      set({
-        hydrated: true,
-        onboardingCompleted: meta.onboardingCompleted || habits.length > 0,
-        weekStart: meta.weekStart,
-        habits,
-        checkins,
-        pendingCount,
-        storageError: null,
-      });
-    } catch {
-      set({
-        hydrated: true,
-        storageError: 'Tarayıcı depolama alanı kullanılamıyor; kayıtlar bu oturumda tutulacak.',
-      });
-    }
+    if (get().hydrated) return;
+    if (hydrateInFlight) return hydrateInFlight;
+    hydrateInFlight = (async () => {
+      try {
+        const { meta, habits, checkins, pendingCount } = await loadPersistedState();
+        set({
+          hydrated: true,
+          onboardingCompleted: meta.onboardingCompleted || habits.length > 0,
+          weekStart: meta.weekStart,
+          habits,
+          checkins,
+          pendingCount,
+          storageError: null,
+        });
+      } catch {
+        set({
+          hydrated: true,
+          storageError: 'Tarayıcı depolama alanı kullanılamıyor; kayıtlar bu oturumda tutulacak.',
+        });
+      } finally {
+        hydrateInFlight = null;
+      }
+    })();
+    return hydrateInFlight;
   },
 
   setSelectedDate: (day) => set({ selectedDate: day }),
@@ -139,6 +161,13 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     const startDate = input.startDate ?? localDateIso();
     const authUser = useAuthStore.getState().user;
 
+    const birikenEnabled =
+      input.tracking === 'quantity' &&
+      input.direction === 'at_least' &&
+      Boolean(input.birikenEnabled);
+    const birikenCapMult = input.birikenCapMult ?? 2;
+    const progression = input.progression ?? null;
+
     const habit: Habit = {
       id,
       userId: authUser?.id ?? GUEST_USER_ID,
@@ -153,6 +182,12 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       startDate,
       paused: false,
       archivedAt: null,
+      progression,
+      birikenEnabled,
+      birikenCapMult,
+      birikenResetAt: input.birikenResetAt ?? null,
+      templateHabitId: input.templateHabitId ?? null,
+      joinedDate: input.joinedDate ?? null,
       versions: [
         {
           id: crypto.randomUUID(),
@@ -168,6 +203,9 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
             reminderTime: input.reminderTime ?? null,
             paused: false,
             archivedAt: null,
+            progression,
+            birikenEnabled,
+            birikenCapMult,
           },
           createdAt: now,
         },
@@ -190,18 +228,23 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
         const res = await habitsApi.create(input);
         set((state) => ({
           habits: state.habits.map((h) => (h.id === id ? res.habit : h)),
+          checkins: state.checkins.map((c) =>
+            c.habitId === id ? { ...c, habitId: res.habit.id, userId: res.habit.userId } : c,
+          ),
         }));
-        await removeHabit(id).catch(() => {});
-        await putHabit(res.habit).catch(() => {});
+        await remapHabitIdInDb(id, res.habit).catch(() => {});
         return res.habit;
       } catch {
         const count = await enqueueCoalescedMutation({
           id: crypto.randomUUID(),
           kind: 'habit_create',
-          payload: input,
+          payload: { localId: id, input },
           createdAt: now,
         }).catch(() => get().pendingCount);
-        set({ pendingCount: count, syncState: navigator.onLine ? 'error' : 'offline' });
+        set({
+          pendingCount: count,
+          syncState: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error',
+        });
       }
     }
 
@@ -215,22 +258,39 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     const now = new Date().toISOString();
     const effectiveFrom = input.effectiveFrom ?? localDateIso();
 
+    const nextDirection = input.direction ?? existing.direction;
+    const nextTracking = input.tracking ?? existing.tracking;
+    const nextProgression =
+      input.progression !== undefined ? input.progression : (existing.progression ?? null);
+    const nextBirikenEnabled =
+      nextTracking === 'quantity' &&
+      nextDirection === 'at_least' &&
+      (input.birikenEnabled !== undefined
+        ? input.birikenEnabled
+        : Boolean(existing.birikenEnabled));
+    const nextBirikenCapMult = input.birikenCapMult ?? existing.birikenCapMult ?? 2;
+
     const nextSettings = {
       name: input.name ?? existing.name,
-      tracking: input.tracking ?? existing.tracking,
-      direction: input.direction ?? existing.direction,
+      tracking: nextTracking,
+      direction: nextDirection,
       unit: input.unit ?? existing.unit,
       target: input.target ?? existing.target,
       schedule: input.schedule ?? existing.schedule,
       reminderTime: input.reminderTime !== undefined ? input.reminderTime : existing.reminderTime,
       paused: input.paused !== undefined ? input.paused : existing.paused,
       archivedAt: input.archivedAt !== undefined ? input.archivedAt : existing.archivedAt,
+      progression: nextProgression,
+      birikenEnabled: nextBirikenEnabled,
+      birikenCapMult: nextBirikenCapMult,
     };
 
     const filteredVersions = existing.versions.filter((v) => v.effectiveFrom !== effectiveFrom);
     const updated: Habit = {
       ...existing,
       ...nextSettings,
+      ...(input.birikenResetAt !== undefined ? { birikenResetAt: input.birikenResetAt } : {}),
+      ...(input.startDate !== undefined ? { startDate: input.startDate } : {}),
       versions: [
         ...filteredVersions,
         {
@@ -254,11 +314,14 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
         const count = await enqueueCoalescedMutation({
           id: crypto.randomUUID(),
           kind: 'habit_update',
-          dedupeKey: `habit_update:${habitId}`,
+          dedupeKey: `habit_update:${habitId}:${effectiveFrom}`,
           payload: { habitId, input: { ...input, effectiveFrom } },
           createdAt: now,
         }).catch(() => get().pendingCount);
-        set({ pendingCount: count });
+        set({
+          pendingCount: count,
+          syncState: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error',
+        });
       });
     }
 
@@ -279,21 +342,77 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     await get().updateHabitRules(habitId, { archivedAt: null, paused: false });
   },
 
+  resetBiriken: async (habitId) => {
+    const existing = get().habits.find((h) => h.id === habitId);
+    if (!existing) return;
+    const resetDate = localDateIso();
+    const now = new Date().toISOString();
+    const updated: Habit = {
+      ...existing,
+      birikenResetAt: resetDate,
+      updatedAt: now,
+    };
+    set((state) => ({
+      habits: state.habits.map((h) => (h.id === habitId ? updated : h)),
+    }));
+    await putHabit(updated).catch(() => {});
+    if (useAuthStore.getState().user) {
+      await habitsApi.resetBiriken(habitId, resetDate).catch(async () => {
+        const count = await enqueueCoalescedMutation({
+          id: crypto.randomUUID(),
+          kind: 'biriken_reset',
+          dedupeKey: `biriken_reset:${habitId}`,
+          payload: { habitId, resetDate },
+          createdAt: now,
+        }).catch(() => get().pendingCount);
+        set({
+          pendingCount: count,
+          syncState: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error',
+        });
+      });
+    }
+  },
+
   deleteHabit: async (habitId) => {
+    const now = new Date().toISOString();
     set((state) => ({
       habits: state.habits.filter((h) => h.id !== habitId),
       checkins: state.checkins.filter((c) => c.habitId !== habitId),
     }));
     await removeHabit(habitId).catch(() => {});
-    if (useAuthStore.getState().user) {
-      habitsApi.remove(habitId).catch(() => {});
+    const { hadUnsyncedCreate, pendingCount } = await cancelHabitMutationsInDb(habitId).catch(
+      () => ({ hadUnsyncedCreate: false, pendingCount: get().pendingCount }),
+    );
+    set({ pendingCount });
+
+    if (useAuthStore.getState().user && !hadUnsyncedCreate) {
+      habitsApi.remove(habitId).catch(async () => {
+        const count = await enqueueCoalescedMutation({
+          id: crypto.randomUUID(),
+          kind: 'habit_delete',
+          dedupeKey: `habit_delete:${habitId}`,
+          payload: { habitId },
+          createdAt: now,
+        }).catch(() => get().pendingCount);
+        set({
+          pendingCount: count,
+          syncState: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error',
+        });
+      });
     }
   },
 
-  setCheckin: async (habitId, day, value, note) => {
+  setCheckin: async (habitId, day, value, note, explicitDeleted) => {
     const now = new Date().toISOString();
     const existing = get().checkins.find((c) => c.habitId === habitId && c.habitDate === day);
+    const habit = get().habits.find((h) => h.id === habitId);
+    const direction = habit ? settingsAt(habit, day).direction : 'at_least';
+
     const clampedValue = Math.max(0, Math.min(1_000_000, value));
+    const isDeleted =
+      explicitDeleted !== undefined
+        ? explicitDeleted
+        : direction !== 'at_most' && clampedValue === 0;
     const authUser = useAuthStore.getState().user;
     const expectedRevision = existing ? existing.revision : 0;
     const idempotencyKey = crypto.randomUUID();
@@ -304,7 +423,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
           value: clampedValue,
           note: note ?? existing.note,
           revision: existing.revision + 1,
-          deleted: clampedValue === 0,
+          deleted: isDeleted,
           idempotencyKey,
           updatedAt: now,
         }
@@ -317,7 +436,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
           revision: 1,
           note: note ?? '',
           idempotencyKey,
-          deleted: clampedValue === 0,
+          deleted: isDeleted,
           createdAt: now,
           updatedAt: now,
         };
@@ -335,10 +454,10 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
         day,
         input: {
           value: clampedValue,
-          note: note ?? '',
+          note: note ?? existing?.note ?? '',
           expectedRevision: existing ? expectedRevision : undefined,
           idempotencyKey,
-          deleted: clampedValue === 0,
+          deleted: isDeleted,
         },
       };
 
@@ -356,16 +475,17 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
           const details = err.details as
             | { serverRevision?: number; serverValue?: number }
             | undefined;
-          const habitName = get().habits.find((h) => h.id === habitId)?.name ?? 'Alışkanlık';
+          const habitName = habit?.name ?? 'Alışkanlık';
           const mutId = crypto.randomUUID();
-          await enqueueCoalescedMutation({
+          const count = await enqueueCoalescedMutation({
             id: mutId,
             kind: 'checkin',
             dedupeKey: `checkin:${habitId}:${day}`,
             payload,
             createdAt: now,
-          }).catch(() => {});
+          }).catch(() => get().pendingCount);
           set({
+            pendingCount: count,
             syncState: 'error',
             syncConflict: {
               mutationId: mutId,
@@ -373,6 +493,8 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
               habitName,
               day,
               localValue: clampedValue,
+              localNote: payload.input.note,
+              localDeleted: isDeleted,
               serverRevision: details?.serverRevision ?? expectedRevision + 1,
               serverValue: details?.serverValue,
             },
@@ -396,30 +518,46 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     return next;
   },
 
-  syncFromServer: async () => {
+  deleteCheckin: async (habitId, day) => {
+    return get().setCheckin(habitId, day, 0, undefined, true);
+  },
+
+  syncFromServer: async (options = {}) => {
+    await get().hydrate();
     const authUser = useAuthStore.getState().user;
     if (!authUser) return;
 
-    const guestHabits = get().habits.filter((h) => h.userId === GUEST_USER_ID);
+    if (!options.forceReplace) {
+      await get().flushPendingQueue();
+      if (get().pendingCount > 0 || get().syncConflict) {
+        return;
+      }
+    }
+
+    const guestHabits = options.forceReplace
+      ? []
+      : get().habits.filter((h) => h.userId === GUEST_USER_ID);
     if (guestHabits.length > 0) {
       set({ pendingMigrationCount: guestHabits.length });
+      return;
     }
 
     try {
       set({ syncState: 'syncing' });
       const data = await habitsApi.list();
-      if (guestHabits.length === 0) {
-        await replaceAllData(data.habits, data.checkins, authUser.weekStart);
-        set({
-          habits: data.habits,
-          checkins: data.checkins,
-          weekStart: authUser.weekStart,
-          onboardingCompleted: true,
-          syncState: 'idle',
-        });
-      } else {
-        set({ syncState: 'idle' });
-      }
+      await replaceAllData(data.habits, data.checkins, authUser.weekStart, {
+        onboardingCompleted: true,
+        clearPending: options.forceReplace,
+      });
+      set({
+        habits: data.habits,
+        checkins: data.checkins,
+        weekStart: authUser.weekStart,
+        onboardingCompleted: true,
+        pendingMigrationCount: 0,
+        ...(options.forceReplace ? { pendingCount: 0 } : {}),
+        syncState: 'idle',
+      });
     } catch {
       set({
         syncState: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error',
@@ -428,56 +566,116 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   },
 
   flushPendingQueue: async () => {
-    const authUser = useAuthStore.getState().user;
-    if (!authUser || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+    if (flushInFlight) return flushInFlight;
+    flushInFlight = (async () => {
+      const authUser = useAuthStore.getState().user;
+      if (!authUser || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
 
-    const mutations = await listPendingMutations().catch(() => []);
-    if (mutations.length === 0) return;
+      const mutations = await listPendingMutations().catch(() => []);
+      if (mutations.length === 0) return;
 
-    set({ syncState: 'syncing' });
-    for (const mut of mutations) {
-      try {
-        if (mut.kind === 'checkin') {
-          const p = mut.payload as {
-            habitId: string;
-            day: string;
-            input: Parameters<typeof habitsApi.upsertCheckin>[2];
-          };
-          await habitsApi.upsertCheckin(p.habitId, p.day, p.input);
-        } else if (mut.kind === 'habit_create') {
-          await habitsApi.create(mut.payload as CreateHabitInput);
-        } else if (mut.kind === 'habit_update') {
-          const p = mut.payload as { habitId: string; input: UpdateHabitInput };
-          await habitsApi.update(p.habitId, p.input);
-        }
-        const remaining = await removePendingMutation(mut.id);
-        set({ pendingCount: remaining });
-      } catch (err) {
-        if (err instanceof ApiClientError && err.status === 409) {
-          const p = mut.payload as { habitId: string; day: string; input: { value: number } };
-          const details = err.details as
-            | { serverRevision?: number; serverValue?: number }
-            | undefined;
-          const habitName = get().habits.find((h) => h.id === p.habitId)?.name ?? 'Alışkanlık';
+      set({ syncState: 'syncing' });
+      for (const mut of mutations) {
+        // Re-fetch latest mutation in case an earlier habit_create remapped habitId
+        const latestList = await listPendingMutations().catch(() => []);
+        const currentMut = latestList.find((m) => m.id === mut.id) ?? mut;
+
+        try {
+          if (currentMut.kind === 'checkin') {
+            const p = currentMut.payload as {
+              habitId: string;
+              day: string;
+              input: Parameters<typeof habitsApi.upsertCheckin>[2];
+            };
+            const res = await habitsApi.upsertCheckin(p.habitId, p.day, p.input);
+            const existing = get().checkins.find(
+              (c) => c.habitId === p.habitId && c.habitDate === p.day,
+            );
+            if (existing) {
+              const synced = { ...existing, revision: res.revision };
+              set((state) => ({
+                checkins: state.checkins.map((c) => (c.id === synced.id ? synced : c)),
+              }));
+              await putCheckin(synced).catch(() => {});
+            }
+          } else if (currentMut.kind === 'habit_create') {
+            const rawPayload = currentMut.payload as
+              | { localId: string; input: CreateHabitInput }
+              | CreateHabitInput;
+            const localId = 'localId' in rawPayload ? rawPayload.localId : undefined;
+            const input = 'localId' in rawPayload ? rawPayload.input : rawPayload;
+            const res = await habitsApi.create(input);
+            if (localId) {
+              set((state) => ({
+                habits: state.habits.map((h) => (h.id === localId ? res.habit : h)),
+                checkins: state.checkins.map((c) =>
+                  c.habitId === localId
+                    ? { ...c, habitId: res.habit.id, userId: res.habit.userId }
+                    : c,
+                ),
+              }));
+              await remapHabitIdInDb(localId, res.habit).catch(() => {});
+            }
+          } else if (currentMut.kind === 'habit_update') {
+            const p = currentMut.payload as { habitId: string; input: UpdateHabitInput };
+            await habitsApi.update(p.habitId, p.input);
+          } else if (currentMut.kind === 'habit_delete') {
+            const p = currentMut.payload as { habitId: string };
+            await habitsApi.remove(p.habitId);
+          } else if (currentMut.kind === 'biriken_reset') {
+            const p = currentMut.payload as { habitId: string; resetDate: string };
+            await habitsApi.resetBiriken(p.habitId, p.resetDate);
+          }
+
+          const remaining = await removePendingMutation(currentMut.id);
+          set({ pendingCount: remaining });
+        } catch (err) {
+          if (err instanceof ApiClientError && err.status === 409) {
+            const p = currentMut.payload as {
+              habitId: string;
+              day: string;
+              input: { value: number; note?: string; deleted?: boolean };
+            };
+            const details = err.details as
+              | { serverRevision?: number; serverValue?: number }
+              | undefined;
+            const habitName = get().habits.find((h) => h.id === p.habitId)?.name ?? 'Alışkanlık';
+            set({
+              syncState: 'error',
+              syncConflict: {
+                mutationId: currentMut.id,
+                habitId: p.habitId,
+                habitName,
+                day: p.day,
+                localValue: p.input.value,
+                localNote: p.input.note ?? '',
+                localDeleted: Boolean(p.input.deleted),
+                serverRevision: details?.serverRevision ?? 1,
+                serverValue: details?.serverValue,
+              },
+            });
+            return;
+          }
+          // Drop unrecoverable 4xx client errors (400/403/404) so queue never deadlocks permanently
+          if (err instanceof ApiClientError && err.status >= 400 && err.status < 500) {
+            const remaining = await removePendingMutation(currentMut.id).catch(() => 0);
+            set({ pendingCount: remaining });
+            continue;
+          }
           set({
-            syncState: 'error',
-            syncConflict: {
-              mutationId: mut.id,
-              habitId: p.habitId,
-              habitName,
-              day: p.day,
-              localValue: p.input.value,
-              serverRevision: details?.serverRevision ?? 1,
-              serverValue: details?.serverValue,
-            },
+            syncState: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error',
           });
           return;
         }
-        set({ syncState: 'error' });
-        return;
       }
+      set({ syncState: 'idle', pendingCount: 0 });
+    })();
+
+    try {
+      await flushInFlight;
+    } finally {
+      flushInFlight = null;
     }
-    set({ syncState: 'idle', pendingCount: 0 });
   },
 
   resolveConflictKeepLocal: async () => {
@@ -486,20 +684,31 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     try {
       const res = await habitsApi.upsertCheckin(conflict.habitId, conflict.day, {
         value: conflict.localValue,
+        note: conflict.localNote,
         expectedRevision: conflict.serverRevision,
         idempotencyKey: crypto.randomUUID(),
-        deleted: conflict.localValue === 0,
+        deleted: conflict.localDeleted,
       });
-      await removePendingMutation(conflict.mutationId).catch(() => {});
+      const remaining = await removePendingMutation(conflict.mutationId).catch(
+        () => get().pendingCount,
+      );
+      let updatedCheckin: Checkin | null = null;
       set((state) => ({
         syncConflict: null,
         syncState: 'idle',
-        checkins: state.checkins.map((c) =>
-          c.habitId === conflict.habitId && c.habitDate === conflict.day
-            ? { ...c, revision: res.revision }
-            : c,
-        ),
+        pendingCount: remaining,
+        checkins: state.checkins.map((c) => {
+          if (c.habitId === conflict.habitId && c.habitDate === conflict.day) {
+            updatedCheckin = { ...c, revision: res.revision };
+            return updatedCheckin;
+          }
+          return c;
+        }),
       }));
+      if (updatedCheckin) {
+        await putCheckin(updatedCheckin).catch(() => {});
+      }
+      await get().flushPendingQueue();
     } catch {
       set({ syncState: 'error' });
     }
@@ -508,16 +717,57 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   resolveConflictUseServer: async () => {
     const conflict = get().syncConflict;
     if (!conflict) return;
-    await removePendingMutation(conflict.mutationId).catch(() => {});
-    set({ syncConflict: null });
-    await get().syncFromServer();
+    const remaining = await removePendingMutation(conflict.mutationId).catch(
+      () => get().pendingCount,
+    );
+    set({ syncConflict: null, pendingCount: remaining });
+    try {
+      const data = await habitsApi.list();
+      const serverCheckin = data.checkins.find(
+        (c) => c.habitId === conflict.habitId && c.habitDate === conflict.day,
+      );
+      set((state) => ({
+        checkins: serverCheckin
+          ? state.checkins.map((c) =>
+              c.habitId === conflict.habitId && c.habitDate === conflict.day ? serverCheckin : c,
+            )
+          : state.checkins.filter(
+              (c) => !(c.habitId === conflict.habitId && c.habitDate === conflict.day),
+            ),
+      }));
+      if (serverCheckin) {
+        await putCheckin(serverCheckin).catch(() => {});
+      }
+    } catch {
+      // ignore if offline
+    }
+    await get().flushPendingQueue();
   },
 
-  migrateGuestToCloud: async () => {
+  migrateGuestToCloud: async (skipDuplicateNames = false) => {
     const backup = get().exportBackup();
-    await habitsApi.importBackup(backup);
+    const localState = await loadPersistedState();
+    let habitsToImport = localState.habits.filter((h) => h.userId === GUEST_USER_ID);
+    if (habitsToImport.length === 0) habitsToImport = backup.habits;
+
+    if (skipDuplicateNames) {
+      const server = await habitsApi.list();
+      const serverNames = new Set(server.habits.map((h) => h.name.trim().toLowerCase()));
+      habitsToImport = habitsToImport.filter((h) => !serverNames.has(h.name.trim().toLowerCase()));
+    }
+
+    const allowedIds = new Set(habitsToImport.map((h) => h.id));
+    const checkinsToImport = localState.checkins.filter((c) => allowedIds.has(c.habitId));
+
+    if (habitsToImport.length > 0) {
+      await habitsApi.importBackup({
+        ...backup,
+        habits: habitsToImport,
+        checkins: checkinsToImport,
+      });
+    }
     set({ pendingMigrationCount: 0 });
-    await get().syncFromServer();
+    await get().syncFromServer({ forceReplace: true });
   },
 
   dismissMigrationBanner: () => set({ pendingMigrationCount: 0 }),
@@ -532,16 +782,27 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
 
   importBackup: async (rawJson) => {
     const parsed = paceBackupSchema.parse(JSON.parse(rawJson));
-    await replaceAllData(parsed.habits, parsed.checkins, parsed.preferences.weekStart);
+    const authUser = useAuthStore.getState().user;
+    if (authUser) {
+      const res = await habitsApi.importBackup(parsed);
+      await get().syncFromServer({ forceReplace: true });
+      return {
+        habitsCount: res.importedHabits,
+        checkinsCount: res.importedCheckins,
+      };
+    }
+
+    await replaceAllData(parsed.habits, parsed.checkins, parsed.preferences.weekStart, {
+      onboardingCompleted: true,
+      clearPending: true,
+    });
     set({
       habits: parsed.habits,
       checkins: parsed.checkins,
       weekStart: parsed.preferences.weekStart,
       onboardingCompleted: true,
+      pendingCount: 0,
     });
-    if (useAuthStore.getState().user) {
-      await habitsApi.importBackup(parsed).catch(() => {});
-    }
     return {
       habitsCount: parsed.habits.length,
       checkinsCount: parsed.checkins.length,
@@ -549,12 +810,13 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   },
 
   clearAllLocal: async () => {
-    await replaceAllData([], [], 1);
+    await replaceAllData([], [], 1, { onboardingCompleted: false, clearPending: true });
     set({
       habits: [],
       checkins: [],
       weekStart: 1,
       onboardingCompleted: false,
+      pendingCount: 0,
       pendingMigrationCount: 0,
       syncConflict: null,
     });

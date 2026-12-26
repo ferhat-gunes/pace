@@ -18,6 +18,7 @@ export default defineConfig({
       manifest: false,
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,webmanifest}'],
+        dontCacheBustURLsMatching: /^assets\/(?!icons\/)/,
       },
     }),
   ],
@@ -41,23 +42,14 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'vendor-react': [
-            'react',
-            'react-dom',
-            '@tanstack/react-router',
-            '@tanstack/react-query',
-            'zustand',
-          ],
+          'vendor-react': ['react', 'react-dom', '@tanstack/react-router', 'zustand'],
           'vendor-radix': [
             '@radix-ui/react-dialog',
             '@radix-ui/react-popover',
-            '@radix-ui/react-select',
             '@radix-ui/react-switch',
-            '@radix-ui/react-tabs',
             'vaul',
             'sonner',
           ],
-          'vendor-motion': ['motion'],
         },
       },
     },

@@ -6,7 +6,6 @@ import { OnboardingPage } from '@/features/habits/OnboardingPage';
 import { TodayPage } from '@/features/habits/TodayPage';
 import { useHabitStore } from '@/features/habits/store';
 import { ProgressPage } from '@/features/progress/ProgressPage';
-import { SocialPage } from '@/features/social/SocialPages';
 import {
   Link,
   Outlet,
@@ -19,17 +18,20 @@ import { Compass } from 'lucide-react';
 import { Suspense, lazy, useEffect } from 'react';
 import { AppShell } from './AppShell';
 
+const SocialPage = lazy(() =>
+  import('@/features/social/SocialPage').then((m) => ({ default: m.SocialPage })),
+);
 const GroupNewPage = lazy(() =>
-  import('@/features/social/SocialPages').then((m) => ({ default: m.GroupNewPage })),
+  import('@/features/social/GroupNewPage').then((m) => ({ default: m.GroupNewPage })),
 );
 const GroupDetailPage = lazy(() =>
-  import('@/features/social/SocialPages').then((m) => ({ default: m.GroupDetailPage })),
+  import('@/features/social/GroupDetailPage').then((m) => ({ default: m.GroupDetailPage })),
 );
 const UserProfilePage = lazy(() =>
-  import('@/features/social/SocialPages').then((m) => ({ default: m.UserProfilePage })),
+  import('@/features/social/UserProfilePage').then((m) => ({ default: m.UserProfilePage })),
 );
 const InvitePreviewPage = lazy(() =>
-  import('@/features/social/SocialPages').then((m) => ({ default: m.InvitePreviewPage })),
+  import('@/features/social/InvitePreviewPage').then((m) => ({ default: m.InvitePreviewPage })),
 );
 const AuthPage = lazy(() =>
   import('@/features/auth/AuthPage').then((m) => ({ default: m.AuthPage })),
@@ -40,35 +42,35 @@ const NotificationsPage = lazy(() =>
   })),
 );
 const ProfilePage = lazy(() =>
-  import('@/features/settings/ProfileAndSettingsPages').then((m) => ({ default: m.ProfilePage })),
+  import('@/features/settings/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
 const AppearanceSettingsPage = lazy(() =>
-  import('@/features/settings/ProfileAndSettingsPages').then((m) => ({
+  import('@/features/settings/AppearanceSettingsPage').then((m) => ({
     default: m.AppearanceSettingsPage,
   })),
 );
 const ProfileSettingsPage = lazy(() =>
-  import('@/features/settings/ProfileAndSettingsPages').then((m) => ({
+  import('@/features/settings/ProfileSettingsPage').then((m) => ({
     default: m.ProfileSettingsPage,
   })),
 );
 const DataSettingsPage = lazy(() =>
-  import('@/features/settings/ProfileAndSettingsPages').then((m) => ({
+  import('@/features/settings/DataSettingsPage').then((m) => ({
     default: m.DataSettingsPage,
   })),
 );
 const NotificationSettingsPage = lazy(() =>
-  import('@/features/settings/ProfileAndSettingsPages').then((m) => ({
+  import('@/features/settings/NotificationSettingsPage').then((m) => ({
     default: m.NotificationSettingsPage,
   })),
 );
 const PrivacySettingsPage = lazy(() =>
-  import('@/features/settings/ProfileAndSettingsPages').then((m) => ({
+  import('@/features/settings/PrivacySettingsPage').then((m) => ({
     default: m.PrivacySettingsPage,
   })),
 );
 const SecuritySettingsPage = lazy(() =>
-  import('@/features/settings/ProfileAndSettingsPages').then((m) => ({
+  import('@/features/settings/SecuritySettingsPage').then((m) => ({
     default: m.SecuritySettingsPage,
   })),
 );

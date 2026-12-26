@@ -19,7 +19,7 @@ export function SurfaceCard({
 }: SurfaceCardProps) {
   return (
     <div
-      className={`rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] ${PADDING_MAP[padding]} ${className}`}
+      className={`glass-surface rounded-[var(--radius-lg)] border border-[var(--border-glass)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] ${PADDING_MAP[padding]} ${className}`}
       {...rest}
     >
       {children}

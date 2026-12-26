@@ -1,7 +1,7 @@
 import type { HeatmapDay, TrendPoint } from '@shared/domain';
 import { formatShortDateTr } from '@shared/domain';
 import { AlertTriangle } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { AnimatedNumber } from './AnimatedNumber';
 
 interface ProgressRingProps {
@@ -17,6 +17,7 @@ export function ProgressRing({
   strokeWidth = 8,
   label = 'Tamamlanma oranı',
 }: ProgressRingProps) {
+  const gradId = useId();
   const clamped = Math.max(0, Math.min(100, percent));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -37,7 +38,7 @@ export function ProgressRing({
     >
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <defs>
-          <linearGradient id="pace-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="var(--ring-start)" />
             <stop offset="100%" stopColor="var(--ring-end)" />
           </linearGradient>
@@ -55,7 +56,7 @@ export function ProgressRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="url(#pace-ring-grad)"
+          stroke={`url(#${gradId})`}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
@@ -77,6 +78,7 @@ interface TrendAreaChartProps {
 }
 
 export function TrendAreaChart({ points }: TrendAreaChartProps) {
+  const fillId = useId();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   if (points.length === 0) {
@@ -109,7 +111,9 @@ export function TrendAreaChart({ points }: TrendAreaChartProps) {
       ? `${linePath} L ${last.x.toFixed(1)} ${height - padY} L ${first.x.toFixed(1)} ${height - padY} Z`
       : '';
 
-  const active = activeIndex !== null ? coords[activeIndex] : last;
+  const safeIndex =
+    activeIndex !== null && activeIndex >= 0 && activeIndex < coords.length ? activeIndex : null;
+  const active = safeIndex !== null ? coords[safeIndex] : last;
 
   return (
     <div className="flex flex-col gap-2">
@@ -129,12 +133,12 @@ export function TrendAreaChart({ points }: TrendAreaChartProps) {
         aria-label="Tamamlanma trend grafiği"
       >
         <defs>
-          <linearGradient id="pace-trend-fill" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.28" />
             <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {areaPath && <path d={areaPath} fill="url(#pace-trend-fill)" className="trend-area-fade" />}
+        {areaPath && <path d={areaPath} fill={`url(#${fillId})`} className="trend-area-fade" />}
         <path
           d={linePath}
           fill="none"
@@ -155,9 +159,10 @@ export function TrendAreaChart({ points }: TrendAreaChartProps) {
             fill={activeIndex === idx ? 'var(--accent-primary)' : 'var(--surface-elevated)'}
             stroke="var(--accent-primary)"
             strokeWidth="2"
+            role="button"
             tabIndex={0}
             aria-label={`${c.point.label}: %${c.point.percent}`}
-            className="cursor-pointer outline-none transition-[r,fill] duration-150"
+            className="cursor-pointer transition-[r,fill] duration-150 focus-visible:stroke-[var(--text-primary)]"
             onMouseEnter={() => setActiveIndex(idx)}
             onClick={() => setActiveIndex(idx)}
             onKeyDown={(e) => {
@@ -179,10 +184,11 @@ interface CalendarHeatmapProps {
 }
 
 export function CalendarHeatmap({ days, onSelectDay }: CalendarHeatmapProps) {
-  const [selected, setSelected] = useState<HeatmapDay | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const selected = selectedDate ? (days.find((d) => d.date === selectedDate) ?? null) : null;
 
   const handleSelect = (day: HeatmapDay) => {
-    setSelected(day);
+    setSelectedDate(day.date);
     onSelectDay?.(day);
   };
 

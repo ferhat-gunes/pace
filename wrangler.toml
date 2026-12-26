@@ -6,4 +6,6 @@ compatibility_date = "2026-10-26"
 binding = "DB"
 database_name = "pace"
 database_id = "5f888b87-7dc0-4052-8c7a-c0893f12dcdc"
+# Preview dallarının canlı DB'ye yazmaması için ayrı bir preview DB oluşturunca buraya ekleyin:
+# preview_database_id = "<PREVIEW_D1_DATABASE_ID>"
 migrations_dir = "migrations"

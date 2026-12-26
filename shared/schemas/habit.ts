@@ -2,7 +2,13 @@ import { z } from 'zod';
 
 export const dateKeySchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tarih YYYY-AA-GG formatında olmalıdır.');
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tarih YYYY-AA-GG formatında olmalıdır.')
+  .refine((val) => {
+    const [y, m, d] = val.split('-').map(Number);
+    if (!y || !m || !d) return false;
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }, 'Geçerli bir takvim tarihi gir.');
 
 export const timeHHMMSchema = z
   .string()
@@ -17,7 +23,11 @@ export const habitScheduleSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('weekdays'),
-    days: z.array(z.number().int().min(0).max(6)).min(1, 'En az bir gün seçmelisin.'),
+    days: z
+      .array(z.number().int().min(0).max(6))
+      .min(1, 'En az bir gün seçmelisin.')
+      .max(7, 'En fazla 7 gün seçilebilir.')
+      .refine((arr) => new Set(arr).size === arr.length, 'Aynı gün birden fazla seçilemez.'),
   }),
   z.object({
     type: z.literal('weekly_quota'),
@@ -25,27 +35,81 @@ export const habitScheduleSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
-export const createHabitSchema = z.object({
+export const habitProgressionSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    cadence: z.enum(['daily', 'weekly']).default('daily'),
+    step: z.number().min(-100_000).max(100_000).default(1),
+    durationDays: z.number().int().min(1).max(3650).nullable().default(null),
+    minTarget: z.number().min(0).max(1_000_000).nullable().default(null),
+    maxTarget: z.number().positive().max(1_000_000).nullable().default(null),
+  })
+  .refine(
+    (v) => v.minTarget == null || v.maxTarget == null || v.minTarget <= v.maxTarget,
+    'Alt sınır üst sınırdan büyük olamaz.',
+  );
+
+export const createHabitSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Alışkanlık adı boş bırakılamaz.')
+      .max(60, 'Alışkanlık adı en fazla 60 karakter olabilir.'),
+    tracking: habitTrackingSchema.default('check'),
+    direction: habitDirectionSchema.default('at_least'),
+    unit: z.string().trim().max(20, 'Birim en fazla 20 karakter olabilir.').default(''),
+    target: z
+      .number()
+      .min(0, 'Hedef negatif olamaz.')
+      .max(1_000_000, 'Hedef en fazla 1.000.000 olabilir.')
+      .default(1),
+    schedule: habitScheduleSchema.default({ type: 'daily' }),
+    reminderTime: timeHHMMSchema.nullable().optional(),
+    groupId: z.string().min(1).nullable().optional(),
+    startDate: dateKeySchema.optional(),
+    progression: habitProgressionSchema.nullable().optional(),
+    birikenEnabled: z.boolean().optional(),
+    birikenCapMult: z.number().min(0.5).max(5).optional(),
+    birikenResetAt: dateKeySchema.nullable().optional(),
+    templateHabitId: z.string().nullable().optional(),
+    joinedDate: dateKeySchema.nullable().optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.tracking === 'quantity' && val.direction === 'at_least' && val.target <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['target'],
+        message: 'Hedef 0’dan büyük olmalıdır.',
+      });
+    }
+  });
+
+export const updateHabitSchema = z.object({
   name: z
     .string()
     .trim()
     .min(1, 'Alışkanlık adı boş bırakılamaz.')
-    .max(60, 'Alışkanlık adı en fazla 60 karakter olabilir.'),
-  tracking: habitTrackingSchema.default('check'),
-  direction: habitDirectionSchema.default('at_least'),
-  unit: z.string().trim().max(20, 'Birim en fazla 20 karakter olabilir.').default(''),
+    .max(60, 'Alışkanlık adı en fazla 60 karakter olabilir.')
+    .optional(),
+  tracking: habitTrackingSchema.optional(),
+  direction: habitDirectionSchema.optional(),
+  unit: z.string().trim().max(20, 'Birim en fazla 20 karakter olabilir.').optional(),
   target: z
     .number()
-    .positive('Hedef 0’dan büyük olmalıdır.')
+    .min(0, 'Hedef negatif olamaz.')
     .max(1_000_000, 'Hedef en fazla 1.000.000 olabilir.')
-    .default(1),
-  schedule: habitScheduleSchema.default({ type: 'daily' }),
+    .optional(),
+  schedule: habitScheduleSchema.optional(),
   reminderTime: timeHHMMSchema.nullable().optional(),
   groupId: z.string().min(1).nullable().optional(),
   startDate: dateKeySchema.optional(),
-});
-
-export const updateHabitSchema = createHabitSchema.partial().extend({
+  progression: habitProgressionSchema.nullable().optional(),
+  birikenEnabled: z.boolean().optional(),
+  birikenCapMult: z.number().min(0.5).max(5).optional(),
+  birikenResetAt: dateKeySchema.nullable().optional(),
+  templateHabitId: z.string().nullable().optional(),
+  joinedDate: dateKeySchema.nullable().optional(),
   paused: z.boolean().optional(),
   archivedAt: z.string().nullable().optional(),
   effectiveFrom: dateKeySchema.optional(),
@@ -56,11 +120,14 @@ export const habitVersionSettingsSchema = z.object({
   tracking: habitTrackingSchema,
   direction: habitDirectionSchema,
   unit: z.string().max(20),
-  target: z.number().positive(),
+  target: z.number().min(0),
   schedule: habitScheduleSchema,
   reminderTime: timeHHMMSchema.nullable().optional(),
   paused: z.boolean(),
   archivedAt: z.string().nullable(),
+  progression: habitProgressionSchema.nullable().optional(),
+  birikenEnabled: z.boolean().optional(),
+  birikenCapMult: z.number().min(0.5).max(5).optional(),
 });
 
 export const habitVersionSchema = z.object({
@@ -79,13 +146,19 @@ export const habitSchema = z.object({
   tracking: habitTrackingSchema,
   direction: habitDirectionSchema,
   unit: z.string().max(20),
-  target: z.number().positive(),
+  target: z.number().min(0).max(1_000_000),
   schedule: habitScheduleSchema,
   reminderTime: timeHHMMSchema.nullable().default(null),
   startDate: dateKeySchema,
   paused: z.boolean().default(false),
   archivedAt: z.string().nullable().default(null),
-  versions: z.array(habitVersionSchema).default([]),
+  progression: habitProgressionSchema.nullable().optional(),
+  birikenEnabled: z.boolean().optional(),
+  birikenCapMult: z.number().min(0.5).max(5).optional(),
+  birikenResetAt: dateKeySchema.nullable().optional(),
+  templateHabitId: z.string().nullable().optional(),
+  joinedDate: dateKeySchema.nullable().optional(),
+  versions: z.array(habitVersionSchema).max(365).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -115,6 +188,7 @@ export const upsertCheckinSchema = z.object({
 export type HabitTracking = z.infer<typeof habitTrackingSchema>;
 export type HabitDirection = z.infer<typeof habitDirectionSchema>;
 export type HabitSchedule = z.infer<typeof habitScheduleSchema>;
+export type HabitProgression = z.infer<typeof habitProgressionSchema>;
 export type CreateHabitInput = z.infer<typeof createHabitSchema>;
 export type UpdateHabitInput = z.infer<typeof updateHabitSchema>;
 export type HabitVersionSettings = z.infer<typeof habitVersionSettingsSchema>;

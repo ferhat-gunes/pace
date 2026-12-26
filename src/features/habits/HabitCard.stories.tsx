@@ -4,6 +4,7 @@ import {
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
 } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -105,6 +106,7 @@ function HabitCardsPreview() {
   const handleLog = (habitId: string, val: number) => {
     setCheckins((prev) => {
       const rest = prev.filter((c) => c.habitId !== habitId);
+      const habit = DEMO_HABITS.find((h) => h.id === habitId);
       return [
         ...rest,
         {
@@ -116,7 +118,7 @@ function HabitCardsPreview() {
           revision: 2,
           note: '',
           idempotencyKey: `k-${Date.now()}`,
-          deleted: val === 0,
+          deleted: habit?.direction !== 'at_most' && val === 0,
           createdAt: '2026-12-25T10:00:00Z',
           updatedAt: '2026-12-25T10:00:00Z',
         },
@@ -140,9 +142,19 @@ function HabitCardsPreview() {
   );
 }
 
-const rootRoute = createRootRoute({ component: HabitCardsPreview });
+const rootRoute = createRootRoute();
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  component: HabitCardsPreview,
+});
+const detailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/habits/$habitId',
+  component: HabitCardsPreview,
+});
 const memoryRouter = createRouter({
-  routeTree: rootRoute,
+  routeTree: rootRoute.addChildren([indexRoute, detailRoute]),
   history: createMemoryHistory({ initialEntries: ['/'] }),
 });
 

@@ -35,7 +35,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(
           className={`h-[48px] w-full rounded-[var(--radius-md)] border bg-[var(--surface-subtle)] px-3.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors ${
             error
               ? 'border-[var(--status-danger)]'
-              : 'border-[var(--border-subtle)] focus:border-[var(--accent-primary)]'
+              : 'border-[var(--border-control)] focus:border-[var(--accent-primary)]'
           } ${className}`}
           {...rest}
         />
@@ -83,7 +83,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           className={`min-h-[92px] w-full rounded-[var(--radius-md)] border bg-[var(--surface-subtle)] p-3.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] ${
             error
               ? 'border-[var(--status-danger)]'
-              : 'border-[var(--border-subtle)] focus:border-[var(--accent-primary)]'
+              : 'border-[var(--border-control)] focus:border-[var(--accent-primary)]'
           } ${className}`}
           {...rest}
         />
@@ -137,6 +137,10 @@ export function NumericStepper({
 
   const commitDraft = () => {
     const normalized = draft.replace(',', '.').trim();
+    if (normalized === '') {
+      setOpen(false);
+      return;
+    }
     const parsed = Number(normalized);
     if (Number.isFinite(parsed)) {
       emitChange(Math.max(min, Math.min(max, Number(parsed.toFixed(2)))));
@@ -145,13 +149,13 @@ export function NumericStepper({
   };
 
   return (
-    <div className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-0.5">
+    <div className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--border-control)] bg-[var(--surface-subtle)] p-0.5">
       <IconButton
         label={`${label} azalt`}
         variant="ghost"
         disabled={value <= min}
         onClick={() => emitChange(Math.max(min, Number((value - step).toFixed(2))))}
-        className="h-9 w-9"
+        className="h-10 w-10"
       >
         <Minus className="h-4 w-4" aria-hidden="true" />
       </IconButton>
@@ -232,7 +236,7 @@ export function NumericStepper({
         variant="ghost"
         disabled={value >= max}
         onClick={() => emitChange(Math.min(max, Number((value + step).toFixed(2))))}
-        className="h-9 w-9"
+        className="h-10 w-10"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
       </IconButton>

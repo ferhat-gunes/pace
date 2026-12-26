@@ -4,6 +4,7 @@ import {
   CalendarHeatmap,
   EmptyState,
   SegmentedControl,
+  SkeletonLoader,
   StatTile,
   SurfaceCard,
   TrendAreaChart,
@@ -17,6 +18,7 @@ import { useMemo, useState } from 'react';
 type StatsPeriod = 'week' | 'month' | 'year';
 
 export function ProgressPage() {
+  const hydrated = useHabitStore((s) => s.hydrated);
   const habits = useHabitStore((s) => s.habits);
   const checkins = useHabitStore((s) => s.checkins);
   const weekStart = useHabitStore((s) => s.weekStart);
@@ -28,6 +30,10 @@ export function ProgressPage() {
     () => periodStatistics(habits, checkins, period, todayIso, weekStart),
     [habits, checkins, period, todayIso, weekStart],
   );
+
+  if (!hydrated) {
+    return <SkeletonLoader count={4} />;
+  }
 
   if (habits.length === 0) {
     return (

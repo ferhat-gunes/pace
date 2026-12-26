@@ -1,18 +1,56 @@
+import { zValidator } from '@hono/zod-validator';
 import { and, eq, gt } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import type { Context, MiddlewareHandler } from 'hono';
-import { rateLimits, sessions, users } from '../../db/schema';
+import type { ZodType } from 'zod';
+import { sessions, users } from '../../db/schema';
 import { type AppBindings, apiError } from './types';
 
 const encoder = new TextEncoder();
-const ALLOWED_MOBILE_ORIGINS = new Set([
-  'capacitor://localhost',
-  'http://localhost',
-  'ionic://localhost',
-]);
+const ALLOWED_MOBILE_ORIGINS = new Set(['capacitor://localhost', 'ionic://localhost']);
 
-export function getAuthSecret(env: AppBindings['Bindings']): string {
-  return env.AUTH_SECRET || env.SESSION_SECRET || 'pace-dev-fallback-secret';
+export function isLocalRequest(request: Request): boolean {
+  try {
+    const { hostname } = new URL(request.url);
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  } catch {
+    return false;
+  }
+}
+
+export function getAuthSecret(env: AppBindings['Bindings'], request?: Request): string {
+  const configured = env.AUTH_SECRET || env.SESSION_SECRET;
+  if (configured) return configured;
+  if (!request || isLocalRequest(request)) {
+    return 'pace-dev-fallback-secret';
+  }
+  throw new Error('AUTH_SECRET is not configured in production environment');
+}
+
+export function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function validateJson<T extends ZodType>(schema: T) {
+  return zValidator('json', schema, (result, c) => {
+    if (!result.success) {
+      const firstIssue = result.error.issues[0];
+      return c.json(
+        apiError(
+          'VALIDATION_ERROR',
+          firstIssue?.message ?? 'Geçersiz istek verisi.',
+          result.error.flatten(),
+        ),
+        400,
+      );
+    }
+    return undefined;
+  });
 }
 
 export async function sha256Hex(value: string): Promise<string> {
@@ -83,22 +121,29 @@ export async function checkRateLimit(
   maxCount: number,
 ): Promise<boolean> {
   if (!c.env?.DB) return true;
-  const db = drizzle(c.env.DB);
-  const keyHash = await hmacHex(getAuthSecret(c.env), `rl:${key}`);
+  const keyHash = await hmacHex(getAuthSecret(c.env, c.req.raw), `rl:${key}`);
   const windowStart = Math.floor(Date.now() / 900_000);
-  const existing = await db.select().from(rateLimits).where(eq(rateLimits.keyHash, keyHash)).get();
 
-  if (!existing) {
-    await db.insert(rateLimits).values({ keyHash, windowStart, count: 1 });
-    return true;
-  }
+  const row = await c.env.DB.prepare(
+    `INSERT INTO rate_limits (key_hash, window_start, count)
+     VALUES (?, ?, 1)
+     ON CONFLICT(key_hash) DO UPDATE SET
+       count = CASE WHEN rate_limits.window_start = excluded.window_start THEN rate_limits.count + 1 ELSE 1 END,
+       window_start = excluded.window_start
+     RETURNING count`,
+  )
+    .bind(keyHash, windowStart)
+    .first<{ count: number }>();
 
-  const nextCount = existing.windowStart === windowStart ? existing.count + 1 : 1;
-  await db
-    .update(rateLimits)
-    .set({ windowStart, count: nextCount })
-    .where(eq(rateLimits.keyHash, keyHash));
-  return nextCount <= maxCount;
+  return (row?.count ?? 1) <= maxCount;
+}
+
+export function clientIpKey(c: Context<AppBindings>): string {
+  const cfIp = c.req.header('CF-Connecting-IP');
+  if (cfIp) return cfIp;
+  const xff = c.req.header('X-Forwarded-For')?.split(',')[0]?.trim();
+  if (xff) return xff;
+  return `ua:${(c.req.header('User-Agent') || 'anon').slice(0, 32)}`;
 }
 
 function readCookie(request: Request, name: string): string | null {
@@ -115,12 +160,15 @@ function readCookie(request: Request, name: string): string | null {
 }
 
 export function readSessionToken(request: Request): string | null {
+  const auth = request.headers.get('Authorization') || '';
+  if (auth.startsWith('Bearer ')) {
+    const bearer = auth.slice(7).trim();
+    if (bearer) return bearer;
+  }
   const hostCookie = readCookie(request, '__Host-pace_session');
   if (hostCookie) return hostCookie;
   const devCookie = readCookie(request, 'pace_session');
   if (devCookie) return devCookie;
-  const auth = request.headers.get('Authorization') || '';
-  if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
   return null;
 }
 
@@ -147,8 +195,9 @@ export const csrfMiddleware: MiddlewareHandler<AppBindings> = async (c, next) =>
     return next();
   }
 
+  const hasCookie = Boolean(c.req.header('Cookie'));
   const authHeader = c.req.header('Authorization') || '';
-  if (authHeader.startsWith('Bearer ')) {
+  if (authHeader.startsWith('Bearer ') && !hasCookie) {
     return next();
   }
 
@@ -157,7 +206,11 @@ export const csrfMiddleware: MiddlewareHandler<AppBindings> = async (c, next) =>
   if (origin) {
     try {
       const parsed = new URL(origin).origin;
-      if (parsed === targetOrigin || ALLOWED_MOBILE_ORIGINS.has(parsed)) {
+      if (
+        parsed === targetOrigin ||
+        ALLOWED_MOBILE_ORIGINS.has(parsed) ||
+        (isLocalRequest(c.req.raw) && parsed === 'http://localhost')
+      ) {
         return next();
       }
       return c.json(apiError('CSRF_FORBIDDEN', 'Geçersiz istek kaynağı.'), 403);
@@ -182,8 +235,7 @@ export const csrfMiddleware: MiddlewareHandler<AppBindings> = async (c, next) =>
     }
   }
 
-  // Allow non-browser / test requests without Origin or Referer only when no cookie is attached
-  if (!c.req.header('Cookie')) {
+  if (!hasCookie) {
     return next();
   }
 
@@ -209,6 +261,8 @@ export const sessionMiddleware: MiddlewareHandler<AppBindings> = async (c, next)
       id: users.id,
       email: users.email,
       username: users.username,
+      usernameChangedAt: users.usernameChangedAt,
+      hasPassword: users.hasPassword,
       displayName: users.displayName,
       weekStart: users.weekStart,
       timezone: users.timezone,
@@ -223,6 +277,8 @@ export const sessionMiddleware: MiddlewareHandler<AppBindings> = async (c, next)
       id: row.id,
       email: row.email,
       username: row.username ?? null,
+      usernameChangedAt: row.usernameChangedAt ?? null,
+      hasPassword: Boolean(row.hasPassword),
       displayName: row.displayName ?? '',
       weekStart: row.weekStart === 0 ? 0 : 1,
       timezone: row.timezone || 'Europe/Istanbul',

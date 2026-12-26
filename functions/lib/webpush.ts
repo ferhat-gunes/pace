@@ -180,6 +180,7 @@ export async function sendWebPush(
       TTL: '86400',
     },
     body: body as unknown as BodyInit,
+    signal: AbortSignal.timeout(5000),
   });
 
   if (res.status === 404 || res.status === 410) {

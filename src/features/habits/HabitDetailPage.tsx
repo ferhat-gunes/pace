@@ -6,16 +6,20 @@ import {
   EmptyState,
   IconButton,
   SheetModal,
+  SkeletonLoader,
   StatTile,
   SurfaceCard,
+  iconButtonClasses,
 } from '@/components/ui';
 import {
   addDays,
   describeHabitRuleTr,
+  formatNumberTr,
   formatShortDateTr,
   habitStreak,
   localDateIso,
   periodStatistics,
+  resolveProgressiveSummary,
   stateFor,
 } from '@shared/domain';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -36,6 +40,7 @@ import { useHabitStore } from './store';
 
 export function HabitDetailPage({ habitId }: { habitId: string }) {
   const navigate = useNavigate();
+  const hydrated = useHabitStore((s) => s.hydrated);
   const habits = useHabitStore((s) => s.habits);
   const checkins = useHabitStore((s) => s.checkins);
   const weekStart = useHabitStore((s) => s.weekStart);
@@ -43,7 +48,10 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
   const archiveHabit = useHabitStore((s) => s.archiveHabit);
   const restoreHabit = useHabitStore((s) => s.restoreHabit);
   const deleteHabit = useHabitStore((s) => s.deleteHabit);
+  const updateHabitRules = useHabitStore((s) => s.updateHabitRules);
+  const resetBiriken = useHabitStore((s) => s.resetBiriken);
   const setCheckin = useHabitStore((s) => s.setCheckin);
+  const deleteCheckin = useHabitStore((s) => s.deleteCheckin);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -55,13 +63,18 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
     if (!habit) return null;
     const streaks = habitStreak(habit, checkins, todayIso, weekStart);
     const period = periodStatistics([habit], checkins, 'month', todayIso, weekStart);
-    return { streaks, period };
+    const prog = resolveProgressiveSummary(habit, checkins, todayIso, weekStart);
+    return { streaks, period, prog };
   }, [habit, checkins, todayIso, weekStart]);
 
   const last7Days = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(todayIso, -i)),
     [todayIso],
   );
+
+  if (!hydrated) {
+    return <SkeletonLoader count={4} />;
+  }
 
   if (!habit || !stats) {
     return (
@@ -94,14 +107,15 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
               window.history.length > 1 ? window.history.back() : void navigate({ to: '/habits' })
             }
           >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            <ArrowLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
           <div className="min-w-0">
             <h1 className="truncate text-[20px] font-bold text-[var(--text-primary)]">
               {habit.name}
             </h1>
             <p className="text-[12px] text-[var(--text-secondary)]">
-              {describeHabitRuleTr(habit)}
+              {describeHabitRuleTr(habit, todayIso)}
+              {stats.prog.pausedDays > 0 ? ` · ${stats.prog.pausedDays} gün mola` : ''}
               {habit.paused ? ' · Duraklatıldı' : ''}
               {habit.archivedAt ? ' · Arşivlendi' : ''}
             </p>
@@ -109,16 +123,98 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
         </div>
 
         <div className="flex items-center gap-1">
-          <Link to="/habits/$habitId/edit" params={{ habitId: habit.id }}>
-            <IconButton label="Düzenle" className="pointer-events-none">
-              <Pencil className="h-5 w-5" aria-hidden="true" />
-            </IconButton>
+          <Link
+            to="/habits/$habitId/edit"
+            params={{ habitId: habit.id }}
+            aria-label="Düzenle"
+            className={iconButtonClasses('ghost')}
+          >
+            <Pencil className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </Link>
           <IconButton label="Diğer işlemler" onClick={() => setMenuOpen(true)}>
-            <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
         </div>
       </div>
+
+      {stats.prog.isFinished && (
+        <SurfaceCard padding="lg" className="flex flex-col gap-3 border-[var(--accent-primary)]/40">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-[16px] font-bold text-[var(--text-primary)]">
+              Hedef Süresi Tamamlandı!
+            </h2>
+            <p className="text-[13px] text-[var(--text-secondary)]">
+              {stats.prog.completedChallengeDays}/{stats.prog.durationDays} gün tamamlandı ·{' '}
+              {stats.prog.pausedDays} gün mola · +{formatNumberTr(stats.prog.totalExtraUnits)}{' '}
+              ekstra
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              onClick={async () => {
+                await updateHabitRules(habit.id, {
+                  target: stats.prog.dayTarget,
+                  progression: null,
+                });
+                toast.success('Son hedefte sabit devam ediliyor.');
+              }}
+            >
+              Sabit Devam Et ({formatNumberTr(stats.prog.dayTarget)})
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={async () => {
+                await updateHabitRules(habit.id, { startDate: todayIso });
+                toast.success('Yeni tur bugünden başlatıldı.');
+              }}
+            >
+              Yeni Tur Başlat
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={async () => {
+                await archiveHabit(habit.id);
+                toast.success('Alışkanlık arşivlendi.');
+              }}
+            >
+              Arşivle
+            </Button>
+          </div>
+        </SurfaceCard>
+      )}
+
+      {(stats.prog.birikenAfter > 0 || stats.prog.joinedLateDays > 0) && (
+        <SurfaceCard padding="md" className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            {stats.prog.birikenAfter > 0 && (
+              <span className="text-[13px] font-semibold text-[var(--accent-streak-ink)]">
+                Biriken: {formatNumberTr(stats.prog.birikenAfter)}
+                {habit.unit ? ` ${habit.unit}` : ''}
+              </span>
+            )}
+            {stats.prog.joinedLateDays > 0 && (
+              <span className="text-[12px] text-[var(--text-secondary)]">
+                Gruba {stats.prog.joinedLateDays + 1}. günde katıldın
+              </span>
+            )}
+          </div>
+          {stats.prog.birikenAfter > 0 && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={async () => {
+                await resetBiriken(habit.id);
+                toast.success('Biriken sıfırlandı.');
+              }}
+            >
+              Birikeni Sıfırla
+            </Button>
+          )}
+        </SurfaceCard>
+      )}
 
       <div className="grid grid-cols-3 gap-3">
         <StatTile
@@ -152,24 +248,38 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
           {last7Days.map((day) => {
             const st = stateFor(habit, day, checkins, weekStart);
             const done = st.status === 'done';
+            const dayTargetValue =
+              habit.tracking === 'check' ? 1 : habit.direction === 'at_most' ? 0 : st.target;
             return (
               <div key={day} className="flex items-center justify-between py-2.5">
-                <span className="text-[13px] font-medium text-[var(--text-primary)]">
-                  {day === todayIso ? 'Bugün' : formatShortDateTr(day)}
-                </span>
+                <div className="flex flex-col">
+                  <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                    {day === todayIso ? 'Bugün' : formatShortDateTr(day)}
+                  </span>
+                  {habit.tracking === 'quantity' && (
+                    <span className="font-mono-num text-[11px] text-[var(--text-secondary)]">
+                      {formatNumberTr(st.value)} / {formatNumberTr(st.target)}
+                      {habit.unit ? ` ${habit.unit}` : ''}
+                    </span>
+                  )}
+                </div>
                 <Button
                   size="sm"
                   variant={done ? 'primary' : 'secondary'}
                   onClick={() =>
-                    void setCheckin(
-                      habit.id,
-                      day,
-                      done ? 0 : habit.tracking === 'check' ? 1 : habit.target,
-                    )
+                    done
+                      ? void deleteCheckin(habit.id, day)
+                      : void setCheckin(habit.id, day, dayTargetValue)
                   }
                 >
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{done ? 'Tamamlandı' : 'İşaretle'}</span>
+                  <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+                  <span>
+                    {done
+                      ? 'Tamamlandı'
+                      : habit.direction === 'at_most'
+                        ? 'Temiz (0)'
+                        : `İşaretle (${formatNumberTr(st.target)})`}
+                  </span>
                 </Button>
               </div>
             );
@@ -196,9 +306,9 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
             }}
           >
             {habit.paused ? (
-              <Play className="h-4 w-4" aria-hidden="true" />
+              <Play className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             ) : (
-              <Pause className="h-4 w-4" aria-hidden="true" />
+              <Pause className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             )}
             <span>{habit.paused ? 'Devam Ettir' : 'Duraklat (Seriyi Koru)'}</span>
           </Button>
@@ -213,7 +323,7 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
                 toast.success('Alışkanlık arşivden çıkarıldı.');
               }}
             >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>Arşivden Çıkar</span>
             </Button>
           ) : (
@@ -226,7 +336,7 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
                 toast.success('Alışkanlık arşivlendi.');
               }}
             >
-              <Archive className="h-4 w-4" aria-hidden="true" />
+              <Archive className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>Arşivle</span>
             </Button>
           )}
@@ -239,7 +349,7 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
               setConfirmDeleteOpen(true);
             }}
           >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>Kalıcı Olarak Sil</span>
           </Button>
         </div>

@@ -1,5 +1,10 @@
-import { Button, EmptyState, SegmentedControl, SurfaceCard, TextInput } from '@/components/ui';
-import { describeHabitRuleTr, habitStreak, localDateIso } from '@shared/domain';
+import { Button, EmptyState, SegmentedControl, SkeletonLoader, SurfaceCard } from '@/components/ui';
+import {
+  type HabitStreakSummary,
+  describeHabitRuleTr,
+  habitStreak,
+  localDateIso,
+} from '@shared/domain';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight, ListChecks, Plus, RotateCcw, Search, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -11,11 +16,12 @@ type HabitTab = 'active' | 'shared' | 'paused' | 'archived';
 const TAB_OPTIONS = [
   { value: 'active' as const, label: 'Aktif' },
   { value: 'shared' as const, label: 'Ortak' },
-  { value: 'paused' as const, label: 'Duraklatılan' },
+  { value: 'paused' as const, label: 'Mola' },
   { value: 'archived' as const, label: 'Arşiv' },
 ];
 
 export function HabitsPage() {
+  const hydrated = useHabitStore((s) => s.hydrated);
   const habits = useHabitStore((s) => s.habits);
   const checkins = useHabitStore((s) => s.checkins);
   const weekStart = useHabitStore((s) => s.weekStart);
@@ -24,6 +30,14 @@ export function HabitsPage() {
   const [tab, setTab] = useState<HabitTab>('active');
   const [query, setQuery] = useState('');
   const todayIso = localDateIso();
+
+  const streakByHabit = useMemo(() => {
+    const map = new Map<string, HabitStreakSummary>();
+    for (const h of habits) {
+      map.set(h.id, habitStreak(h, checkins, todayIso, weekStart));
+    }
+    return map;
+  }, [habits, checkins, todayIso, weekStart]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -37,6 +51,10 @@ export function HabitsPage() {
     });
   }, [habits, tab, query]);
 
+  if (!hydrated) {
+    return <SkeletonLoader count={4} />;
+  }
+
   const handleRestore = async (id: string, name: string) => {
     await restoreHabit(id);
     toast.success(`"${name}" geri yüklendi.`);
@@ -48,26 +66,36 @@ export function HabitsPage() {
         <h1 className="text-[24px] font-bold tracking-tight text-[var(--text-primary)]">
           Alışkanlıklar
         </h1>
-        <Link to="/habits/new">
+        <Link to="/habits/new" className="hidden lg:inline-flex">
           <Button size="sm">
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
             <span>Yeni</span>
           </Button>
         </Link>
       </div>
 
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute left-3.5 top-[42px] h-4 w-4 text-[var(--text-muted)]"
-          aria-hidden="true"
-        />
-        <TextInput
-          label="Alışkanlık ara"
-          placeholder="Örn. Kitap, Yürüyüş..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="pl-10"
-        />
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="habit-search-input"
+          className="text-[13px] font-semibold text-[var(--text-primary)]"
+        >
+          Alışkanlık ara
+        </label>
+        <div className="relative flex items-center">
+          <Search
+            className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--text-muted)]"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <input
+            id="habit-search-input"
+            type="text"
+            placeholder="Örn. Kitap, Yürüyüş..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-[48px] w-full rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] pl-10 pr-3.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--accent-primary)]"
+          />
+        </div>
       </div>
 
       <SegmentedControl
@@ -79,33 +107,46 @@ export function HabitsPage() {
       />
 
       {filtered.length === 0 ? (
-        <EmptyState
-          icon={<ListChecks className="h-6 w-6" aria-hidden="true" />}
-          title={
-            tab === 'archived'
-              ? 'Arşivlenmiş alışkanlığın yok.'
-              : tab === 'paused'
-                ? 'Duraklatılmış alışkanlığın yok.'
-                : tab === 'shared'
-                  ? 'Henüz ortak alışkanlığın yok.'
-                  : 'Henüz alışkanlık eklemedin.'
-          }
-          description="Yeni bir alışkanlık ekleyerek günlük takibine başlayabilirsin."
-          action={
-            tab === 'active' ? (
-              <Link to="/habits/new">
-                <Button>
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Yeni Alışkanlık Ekle</span>
-                </Button>
-              </Link>
-            ) : undefined
-          }
-        />
+        query.trim().length > 0 ? (
+          <EmptyState
+            icon={<Search className="h-6 w-6" aria-hidden="true" />}
+            title="Aramanla eşleşen alışkanlık yok."
+            description="Farklı bir kelime deneyebilir veya aramayı temizleyebilirsin."
+            action={
+              <Button variant="secondary" onClick={() => setQuery('')}>
+                Aramayı Temizle
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<ListChecks className="h-6 w-6" aria-hidden="true" />}
+            title={
+              tab === 'archived'
+                ? 'Arşivlenmiş alışkanlığın yok.'
+                : tab === 'paused'
+                  ? 'Duraklatılmış alışkanlığın yok.'
+                  : tab === 'shared'
+                    ? 'Henüz ortak alışkanlığın yok.'
+                    : 'Henüz alışkanlık eklemedin.'
+            }
+            description="Yeni bir alışkanlık ekleyerek günlük takibine başlayabilirsin."
+            action={
+              tab === 'active' ? (
+                <Link to="/habits/new">
+                  <Button>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>Yeni Alışkanlık Ekle</span>
+                  </Button>
+                </Link>
+              ) : undefined
+            }
+          />
+        )
       ) : (
         <div className="stagger-list flex flex-col gap-3">
           {filtered.map((habit) => {
-            const streak = habitStreak(habit, checkins, todayIso, weekStart);
+            const streak = streakByHabit.get(habit.id) ?? { current: 0, best: 0 };
             return (
               <SurfaceCard
                 key={habit.id}

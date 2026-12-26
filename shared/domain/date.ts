@@ -1,11 +1,44 @@
 export const WEEKDAYS_TR = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] as const;
 export const WEEKDAY_JS_VALUES = [1, 2, 3, 4, 5, 6, 0] as const;
 
+const LONG_DATE_TR = new Intl.DateTimeFormat('tr-TR', {
+  day: 'numeric',
+  month: 'long',
+  weekday: 'long',
+});
+
+const SHORT_DAY_TR = new Intl.DateTimeFormat('tr-TR', { weekday: 'short' });
+
+const SHORT_DATE_TR = new Intl.DateTimeFormat('tr-TR', {
+  day: 'numeric',
+  month: 'short',
+});
+
+const NUMBER_TR = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
+
 export function localDateIso(date: Date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export function localDateIsoForTz(timezone = 'Europe/Istanbul', date: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone || 'Europe/Istanbul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    if (map.year && map.month && map.day) {
+      return `${map.year}-${map.month}-${map.day}`;
+    }
+  } catch {
+    // Fallback to UTC ISO date on invalid IANA timezone
+  }
+  return date.toISOString().slice(0, 10);
 }
 
 export function parseDateKey(key: string): Date {
@@ -42,15 +75,11 @@ export function weekDaysIso(key: string, firstDay: 0 | 1 = 1): string[] {
 }
 
 export function formatLongDateTr(key: string): string {
-  return new Intl.DateTimeFormat('tr-TR', {
-    day: 'numeric',
-    month: 'long',
-    weekday: 'long',
-  }).format(parseDateKey(key));
+  return LONG_DATE_TR.format(parseDateKey(key));
 }
 
 export function formatShortDayTr(key: string): string {
-  return new Intl.DateTimeFormat('tr-TR', { weekday: 'short' }).format(parseDateKey(key));
+  return SHORT_DAY_TR.format(parseDateKey(key));
 }
 
 export function formatDayNumberTr(key: string): string {
@@ -58,12 +87,9 @@ export function formatDayNumberTr(key: string): string {
 }
 
 export function formatShortDateTr(key: string): string {
-  return new Intl.DateTimeFormat('tr-TR', {
-    day: 'numeric',
-    month: 'short',
-  }).format(parseDateKey(key));
+  return SHORT_DATE_TR.format(parseDateKey(key));
 }
 
 export function formatNumberTr(value: number): string {
-  return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(value);
+  return NUMBER_TR.format(value);
 }
