@@ -1,6 +1,6 @@
 ﻿# PACE — Kullanıcı Akışları ve Senaryo Tasarımı (Mermaid Flowcharts)
 
-> **Kapsam:** Bu doküman PACE'nin tüm temel kullanıcı senaryolarını (11 zorunlu senaryo + Çevrimdışı/Çakışma Kurtarma) ekranlar arası geçişler, karar noktaları, sistem yanıtları ve hata durumlarıyla birlikte **Mermaid `flowchart TD`** formatında tanımlar.
+> **Kapsam:** Bu doküman PACE'nin canlı kullanıcı senaryolarını ekranlar arası geçişler, karar noktaları, sistem yanıtları ve hata durumlarıyla birlikte **Mermaid `flowchart TD`** formatında tanımlar. Rotalar `src/app/router.tsx`, metinler mevcut ekranlarla hizalıdır.
 
 ---
 
@@ -8,23 +8,27 @@
 
 ```mermaid
 flowchart TD
-  Start(["Uygulama Açılışı"]) --> CheckAuth{"Oturum veya Yerel Veri Var mı?"}
+  Start(["Uygulama Açılışı"]) --> CheckAuth{"Oturum var mı veya onboarding tamam / yerel alışkanlık var mı?"}
   CheckAuth -- "Evet" --> Today["Ekran: Bugün (/)"]
   CheckAuth -- "Hayır" --> Step1["Ekran: Onboarding Adım 1 (/onboarding)"]
-  Step1 -->|"Atla"| InitGuest["IndexedDB Misafir Deposu Başlat"]
-  InitGuest --> Today
-  Step1 -->|"Başla"| Step2["Onboarding Adım 2: 1-3 Şablon Seç"]
-  Step1 -->|"Zaten hesabım var"| Auth["Ekran: Giriş Yap (/auth)"]
-  Step2 -->|"Şablon Seç + Devam Et"| WriteLocal["Seçilen Alışkanlıkları IndexedDB'ye Yaz"]
-  WriteLocal -->|"Başarılı"| Today
-  WriteLocal -->|"Depolama Hatası"| StorageErr["InlineBanner: Tarayıcı depolama alanı kapalı"]
-  Step2 -->|"Seçmeden Devam Et"| InitGuest
+  Step1 -->|"Atla"| SkipFlag["onboardingCompleted = true"]
+  SkipFlag --> Today
+  Step1 -->|"Başla"| Step2["Onboarding Adım 2: Şablon Seç"]
+  Step1 -->|"Zaten hesabım var · Giriş yap"| Auth["Ekran: /auth"]
+  Step2 -->|"Zaten hesabım var · Giriş yap"| Auth
+  Step2 -->|"Seçilenlerle Devam Et (N)"| WriteLocal["Seçilen şablonları yerel alışkanlık olarak yaz"]
+  WriteLocal --> Today
+  Step2 -->|"Kendi alışkanlığımı ekleyeceğim"| SkipFlag
+  Today -->|"storageError"| StorageErr["Bugün InlineBanner: Tarayıcı depolama alanı kullanılamıyor; kayıtlar bu oturumda tutulacak."]
 ```
 
 | Aksiyon | Sistem Yanıtı | Kalıcı Sonuç | Hata Durumu |
 | :--- | :--- | :--- | :--- |
-| `Başla` / `Atla` | 2 adımlı onboarding veya doğrudan `/` geçişi | `onboarding_completed = true` | IndexedDB izni yoksa bellek içi geçici mod uyarısı |
-| `Seçilenlerle Devam Et` | Seçili şablonlar yerel alışkanlık olarak oluşturulur | `habits` IndexedDB tablosuna yazılır | Depolama doluysa `StorageErr` |
+| `Atla` | Doğrudan `/` | `onboardingCompleted = true` | Depolama yoksa Bugün'de `storageError` bandı |
+| `Seçilenlerle Devam Et (N)` | Seçili şablonlar yerel alışkanlık olur | `habits` yazılır, `/` | Aynı `storageError` bandı Bugün'de |
+| `Kendi alışkanlığımı ekleyeceğim` | Seçim yokken `/` | `onboardingCompleted = true` | — |
+
+Canlı metin: Adım 1 `Sakin ve sürdürülebilir bir düzen kur.` Adım 2 başlığı `Başlangıç için 1–3 alışkanlık seç`; seçim üst sınırı uygulanmaz. Varsayılan seçim `Su İç` ve `Kitap Oku`.
 
 ---
 
@@ -32,26 +36,29 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  AuthEntry(["/auth Ekranı"]) --> Mode{"Yöntem"}
-  Mode -- "Varsayılan: 6 Haneli E-posta Kodu" --> SendOTP["E-posta Gir -> POST /api/v1/auth/otp/request"]
-  SendOTP --> VerifyOTP["6 Haneli Kod Gir -> POST /api/v1/auth/otp/verify"]
-  Mode -- "İsteğe Bağlı: Şifre ile Gir" --> LoginForm["E-posta + Şifre -> POST /api/v1/auth/login"]
+  AuthEntry(["/auth"]) --> Mode{"Yöntem"}
+  Mode -- "Varsayılan: E-posta ile Giriş / Kayıt" --> SendOTP["E-posta Gir -> Doğrulama Kodu Gönder"]
+  SendOTP --> VerifyOTP["6 Haneli Kod -> Doğrula ve Devam Et"]
+  Mode -- "Şifre ile gir" --> LoginForm["E-posta + Şifre -> Giriş Yap"]
 
-  VerifyOTP -- "Hata / Süre Doldu" --> ApiErr["Inline Hata · Tekrar Gönder (60sn)"]
-  LoginForm -- "401 / 429" --> ApiErr
+  VerifyOTP -- "Hata" --> ApiErr["InlineBanner hata · Kodu tekrar gönder / Tekrar gönder (Ns)"]
+  LoginForm -- "Hata" --> ApiErr
 
-  VerifyOTP -- "200 OK (Yeni Kullanıcı)" --> AutoHandle["Otomatik Benzersiz @kullaniciadi Ata"]
-  VerifyOTP -- "200 OK (Mevcut)" --> CheckGuest{"Yerel Misafir Verisi Var mı?"}
-  LoginForm -- "200 OK" --> CheckGuest
-  AutoHandle --> CheckGuest
+  VerifyOTP -- "Yeni kullanıcı" --> AutoHandle["Otomatik @kullaniciadi · toast Hoş geldin"]
+  VerifyOTP -- "Mevcut" --> AfterAuth["syncFromServer"]
+  LoginForm -- "200 OK" --> AfterAuth
+  AutoHandle --> AfterAuth
 
-  CheckGuest -- "Hayır" --> CheckInvite{"Bekleyen /invite/:token Var mı?"}
-  CheckGuest -- "Evet" --> MigrateBanner["Banner: Tümünü Aktar / Aynı Adları Atla / Cihazda Tut"]
-  MigrateBanner --> CheckInvite
-
-  CheckInvite -- "Evet" --> InviteView["Ekran: Davet Önizleme (/invite/:token)"]
-  CheckInvite -- "Hayır" --> Today["Ekran: Bugün (/)"]
+  AfterAuth --> Redirect{"?redirect= veya pace_pending_redirect güvenli iç yol mu?"}
+  Redirect -- "Evet" --> Target["Kayıtlı iç rotaya git"]
+  Redirect -- "Hayır" --> Today["Ekran: Bugün (/)"]
+  Today --> GuestBanner{"pendingMigrationCount > 0?"}
+  GuestBanner -- "Evet" --> MigrateBanner["Bugün: Tümünü Aktar / Aynı Adları Atla / Cihazda Tut"]
+  GuestBanner -- "Hayır" --> TodayIdle["Bugün listesi"]
 ```
+
+Auth bilgi bandı (misafir alışkanlık varsa): `Cihazındaki N yerel alışkanlık giriş sonrası onayınla hesabına aktarılacaktır.`  
+`Misafir Olarak Devam Et` ve geri ok `/` açar. Şifre sıfırlama `/auth` üzerinde değil, `/settings/account` içindedir.
 
 ---
 
@@ -59,228 +66,314 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  Signup(["Kayıt Tamamlandı"]) --> Auto["Otomatik @kullaniciadi Atanır (Sosyalde Engel Yok)"]
-  Auto --> ProfileSettings["Ayarlar > Profil (/settings/profile)"]
-  ProfileSettings --> ChangedBefore{"Daha Önce Değiştirildi mi?"}
-  ChangedBefore -- "Evet" --> Locked["Alan Kilitli (usernameChangedAt dolu)"]
-  ChangedBefore -- "Hayır" --> Edit["Yeni @kullaniciadi Gir"]
-  Edit --> Confirm["ConfirmationDialog: Sadece 1 kez değiştirilebilir"]
-  Confirm -- "Onayla" --> PatchProfile["PATCH /api/v1/profile -> Kalıcı Sabitlenir"]
+  Signup(["OTP ile kayıt tamamlandı"]) --> Auto["Otomatik @kullaniciadi atanır"]
+  Auto --> Account["Profil ve Ayarlar -> Hesap ve Güvenlik (/settings/account)"]
+  Account --> Guest{"Oturum var mı?"}
+  Guest -- "Hayır" --> NeedAuth["Banner: Profil bilgileri... Giriş Yap"]
+  Guest -- "Evet" --> ChangedBefore{"usernameChangedAt dolu mu?"}
+  ChangedBefore -- "Evet" --> Locked["Kullanıcı Adı kilitli"]
+  ChangedBefore -- "Hayır" --> Edit["Yeni kullanıcı adı gir"]
+  Edit --> Confirm["ConfirmationDialog: Kullanıcı adı sabitlensin mi?"]
+  Confirm -- "Onayla ve Kaydet" --> PatchProfile["PATCH /api/v1/profile -> sabitlenir"]
 ```
+
+`/settings/profile` ve `/settings/security` canlıda `/settings/account` rotasına yönlenir.
 
 ---
 
-## 4. İlk Alışkanlığı Oluşturma (`/habits/new`)
+## 4. Alışkanlık Envanteri (`/habits`)
 
 ```mermaid
 flowchart TD
-  OpenNew(["FAB (+) veya + Yeni Alışkanlık"]) --> Form["Ekran: /habits/new"]
-  Form --> ChipOrCustom{"Hızlı Şablon Çipi Seçildi mi?"}
-  ChipOrCustom -- "Evet" --> AutoFill["Ad, Tür, Hedef ve Birim Otomatik Doldurulur"]
-  ChipOrCustom -- "Hayır" --> ManualFill["Ad + Tür (İkili/Miktar) + Sıklık Gir"]
-  AutoFill --> OptionalGroup["İsteğe Bağlı: Hatırlatma Saati / Grup Seç"]
-  ManualFill --> OptionalGroup
-  OptionalGroup --> Submit["Kaydet Butonu"]
-  Submit --> Validate{"Zod Şema Doğrulama"}
-  Validate -- "Hata" --> FocusErr["Hatalı Alana Odaklan ve Mesaj Göster"]
-  Validate -- "Geçerli" --> IsAuth{"Oturum Açık mı?"}
-  IsAuth -- "Hayır (Misafir)" --> SaveIDB["IndexedDB'ye Kaydet"]
-  IsAuth -- "Evet" --> Optimistic["Yerel Önbelleğe Ekle + POST /api/v1/habits"]
-  Optimistic -- "201 Created" --> ToastDone["Toast: Alışkanlık eklendi"]
-  Optimistic -- "Ağ Hatası" --> QueueOffline["Çevrimdışı Kuyruğa Al + SyncStatusDot"]
-  SaveIDB --> ReturnToday["Ekran: Bugün (/)"]
-  ToastDone --> ReturnToday
-  QueueOffline --> ReturnToday
+  Habits(["Ekran: Alışkanlıklar (/habits)"]) --> Search["Alışkanlık ara"]
+  Search --> Tabs{"Sekme"}
+  Tabs -- "Aktif" --> ActiveList["Aktif liste -> /habits/:id"]
+  Tabs -- "Ortak" --> SharedList["groupId olanlar"]
+  Tabs -- "Mola" --> PauseList["paused olanlar"]
+  Tabs -- "Arşiv" --> ArchiveList["archivedAt olanlar"]
+  ArchiveList -->|"Geri Yükle"| Restore["restoreHabit · toast geri yüklendi"]
+  ActiveList --> NewHabit["Masaüstü: Yeni -> /habits/new"]
+  Habits -->|"Boş Aktif"| EmptyActive["Henüz alışkanlık eklemedin. + Yeni Alışkanlık Ekle"]
 ```
+
+Boş sekmeler: `Duraklatılmış alışkanlığın yok.` / `Arşivlenmiş alışkanlığın yok.` / `Henüz ortak alışkanlığın yok.` Arama boşsa `Aramanla eşleşen alışkanlık yok.`
 
 ---
 
-## 5. Günlük Alışkanlık Tamamlama (`/`)
+## 5. İlk Alışkanlığı Oluşturma ve Düzenleme (`/habits/new`, `/habits/:id/edit`)
 
 ```mermaid
 flowchart TD
-  Today(["Ekran: Bugün (/)"]) --> SelectDay["Haftalık Şeritten Gün Seç (Varsayılan: Bugün)"]
-  SelectDay --> TapAction{"Alışkanlık Türü Nedir?"}
+  OpenNew(["FAB (+) / Yeni Alışkanlık / Yeni"]) --> Form["Ekran: /habits/new"]
+  Form --> ChipOrCustom{"Hızlı şablon çipi?"}
+  ChipOrCustom -- "Evet" --> AutoFill["Su İç / Kitap Oku / Yürüyüş / Erken Yat doldurulur"]
+  ChipOrCustom -- "Hayır" --> ManualFill["Ad + Takip Türü + Sıklık"]
+  AutoFill --> Qty{"Miktar mı?"}
+  ManualFill --> Qty
+  Qty -- "Evet" --> QtyOpts["Hedef Tipi · Hedef İlerlemesi · Biriken havuzu"]
+  Qty -- "Hayır" --> Optional["Gelişmiş: Hatırlatma Saati / Ortak Grup"]
+  QtyOpts --> Optional
+  Optional --> Submit["Alışkanlığı Kaydet"]
+  Submit --> Validate{"Şema doğrulama"}
+  Validate -- "Hata" --> FocusErr["Alan hatası"]
+  Validate -- "Geçerli" --> Save["addHabit"]
+  Save --> ToastDone["Toast: Yeni alışkanlık eklendi."]
+  ToastDone --> ReturnToday["Ekran: Bugün (/)"]
 
-  TapAction -- "İkili (check)" --> ToggleTap["Onay Kutusuna Tek Dokunuş"]
-  ToggleTap --> NextVal1["Değer: 0 <-> 1"]
+  EditOpen(["/habits/:id Düzenle"]) --> EditForm["/habits/:id/edit"]
+  EditForm --> EditSave["Değişiklikleri Kaydet"]
+  EditSave --> EditToast["Toast: Alışkanlık kuralları bugünden itibaren güncellendi."]
+  EditToast --> BackDetail["/habits/:id"]
+```
 
-  TapAction -- "Miktar (quantity)" --> QtyAction{"Etkileşim Türü"}
-  QtyAction -- "+1 / -1 Stepper" --> StepVal["Değer +/- 1 Güncelle"]
-  QtyAction -- "Sayıya Tıkla" --> Popover["Hızlı Sayısal Giriş Popover"]
-  Popover --> NextVal2["Yeni Miktarı Onayla"]
+Düzenlemede bilgi bandı: `Kural değişiklikleri bugünden itibaren geçerlidir; geçmiş kayıtların korunur.`
 
-  NextVal1 --> CheckLimit{"at_most Limiti Aşıldı mı?"}
+---
+
+## 6. Günlük Alışkanlık Tamamlama (`/`)
+
+```mermaid
+flowchart TD
+  Today(["Ekran: Bugün (/)"]) --> WeekNav["Önceki/Sonraki hafta · gün şeridi · Bugüne dön"]
+  WeekNav --> Filters["Tümü / Yapılacaklar / Tamamlananlar"]
+  Filters --> TapAction{"Alışkanlık türü"}
+
+  TapAction -- "İkili" --> ToggleTap["Onay kutusuna dokun · 0 <-> 1"]
+  TapAction -- "Miktar" --> QtyAction{"Etkileşim"}
+  QtyAction -- "Stepper" --> StepVal["Hedefe göre adım: 1 / 5 / 25 / 250"]
+  QtyAction -- "Sayıya tıkla" --> Popover["Popover: +N · doğrudan değer · Tamam"]
+  QtyAction -- "Tamamla (hedef) / Bugün temiz (0)" --> QuickDone["Hedef veya 0 yaz"]
+
+  ToggleTap --> CheckLimit{"at_most limit aşıldı mı?"}
   StepVal --> CheckLimit
-  NextVal2 --> CheckLimit
-
-  CheckLimit -- "Evet" --> WarnBadge["Kartta 'Limit aşıldı' Uyarı Rozeti Göster"]
-  CheckLimit -- "Hayır" --> OptimisticUI["Anında UI Güncelle (<100ms) + ProgressRing Yenile"]
+  Popover --> CheckLimit
+  QuickDone --> CheckLimit
+  CheckLimit -- "Evet" --> WarnBadge["Limit aşıldı"]
+  CheckLimit -- "Hayır" --> OptimisticUI["Kart + ProgressRing güncellenir"]
   WarnBadge --> OptimisticUI
 
-  OptimisticUI --> PutCheckin["PUT /api/v1/habits/:id/check-ins/:day (Idempotency-Key + revision)"]
-  PutCheckin -- "200 OK" --> Synced["Sessiz Onay (Tüm Gün Tamamsa Sakin Özet Vurgusu)"]
-  PutCheckin -- "409 Conflict" --> ConflictBanner["InlineBanner: Başka cihazda güncellendi · Yenile"]
-  PutCheckin -- "Çevrimdışı / 5xx" --> OfflineQueue["Zustand + IndexedDB Kuyruğuna Al"]
-  OfflineQueue --> SyncDot["TopBar: Çevrimdışı · Yerelde saklandı"]
+  OptimisticUI --> PutCheckin["Check-in yaz / kuyruk"]
+  PutCheckin -- "409" --> ConflictBanner["ad gün başka cihazda güncellendi · Cihazdakini Koru / Sunucudakini Al"]
+  PutCheckin -- "Çevrimdışı" --> SyncDot["SyncStatusDot: Çevrimdışı"]
+
+  Today --> Inactive["Duraklatılanlar & Bitenler"]
+  Inactive --> Resume["Devam Et / Özeti Gör"]
+  Today --> Comeback["4+ gün ara: Tekrar hoş geldin"]
 ```
+
+Boş gün: `Bugün için planlı alışkanlığın yok.` + `Yeni Alışkanlık Ekle`. Seçili gün bugün değilse başlık `Günlük Görünüm`.
 
 ---
 
-## 6. Alışkanlık Düzenleme, Duraklatma, Arşivleme ve Silme
+## 7. Alışkanlık Detayı, Duraklatma, Arşivleme ve Silme
 
 ```mermaid
 flowchart TD
-  Detail(["Ekran: Alışkanlık Detayı (/habits/:id)"]) --> Menu{"Kullanıcı İşlemi"}
-  Menu -- "Düzenle" --> EditView["Ekran: /habits/:id/edit"]
-  EditView --> SaveRule["Kaydet -> POST /api/v1/habits/:id/versions (bugünden ileri)"]
-  SaveRule -- "200 OK" --> BackDetail["/habits/:id (Geçmiş Korundu)"]
-  SaveRule -- "400" --> FormErr["Alan Hatası Göster"]
-
-  Menu -- "Duraklat / Devam Et" --> PatchPause["PATCH /api/v1/habits/:id (paused)"]
-  PatchPause --> PauseToast["Toast: Duraklatıldı (Seri korunur)"]
-
-  Menu -- "Arşivle" --> PatchArchive["PATCH /api/v1/habits/:id (archived_at)"]
-  PatchArchive --> UndoToast["Toast: Arşivlendi · Geri Al"]
-  UndoToast -- "Geri Al" --> Restore["PATCH /api/v1/habits/:id (archived_at: null)"]
-  UndoToast -- "Süre Doldu" --> HabitsList["Ekran: /habits"]
-
-  Menu -- "Kalıcı Sil" --> ConfirmModal["ConfirmationDialog: Tüm geçmiş silinecek"]
+  Detail(["/habits/:id"]) --> Menu{"İşlem"}
+  Menu -- "Düzenle" --> EditView["/habits/:id/edit"]
+  Menu -- "Diğer işlemler" --> Sheet["Alışkanlık İşlemleri"]
+  Sheet -- "Duraklat / Devam Ettir" --> PauseToast["Toast: Alışkanlık duraklatıldı. / devam ettirildi."]
+  Sheet -- "Arşivle" --> ArchiveToast["Toast: Alışkanlık arşivlendi."]
+  ArchiveToast --> StayOrList["Detayda kalır; geri alma /habits Arşiv veya Arşivden Çıkar"]
+  Sheet -- "Arşivden Çıkar" --> RestoreToast["Toast: Alışkanlık arşivden çıkarıldı."]
+  Sheet -- "Kalıcı Olarak Sil" --> ConfirmModal["Alışkanlığı kalıcı sil?"]
   ConfirmModal -- "Vazgeç" --> Detail
-  ConfirmModal -- "Silmeyi Onayla" --> DelReq["DELETE /api/v1/habits/:id"]
-  DelReq -- "200 OK" --> HabitsList
+  ConfirmModal -- "Kalıcı Sil" --> HabitsList["/habits"]
+
+  Detail --> Heat["Son 30 Günlük Tutarlılık"]
+  Detail --> Last7["Son 7 Gün Hızlı Düzenleme"]
+  Detail --> ProgDone{"Kademeli süre bitti mi?"}
+  ProgDone -- "Evet" --> FinishActions["Sabit Devam Et / Yeni Tur Başlat / Arşivle"]
+  Detail --> Biriken{"Biriken > 0?"}
+  Biriken -- "Evet" --> ResetBiriken["Birikeni Sıfırla"]
+```
+
+Ortak alışkanlık yönetimi grup ekranındadır (`/social/groups/:id`); detayda katılımcı listesi yoktur.
+
+---
+
+## 8. İlerleme (`/progress`)
+
+```mermaid
+flowchart TD
+  Progress(["/progress"]) --> HasHabits{"Alışkanlık var mı?"}
+  HasHabits -- "Hayır" --> Empty["Henüz istatistik yok · Bugün'e Git"]
+  HasHabits -- "Evet" --> Period{"Hafta / Ay / Yıl"}
+  Period --> LocalStats["Yerel periodStatistics"]
+  LocalStats --> Render["Tamamlanma · En Uzun Seri · Check-in · Trend · Takvim · Kırılım"]
+  Render --> TapDay["Isı haritasında güne dokun"]
+  TapDay --> DaySummary["tarih: tamamlanan/planlı (%)"]
+  Render --> TapHabit["Kırılım satırı"]
+  TapHabit --> HabitDetail["/habits/:id"]
+```
+
+Yıllık ısı haritası 84 gün gösterir; dönem istatistiği 365 gündür.
+
+---
+
+## 9. Sosyal: Arkadaşlar, Kullanıcı Profili, Davet (`/social`, `/users/:username`, `/invite/:token`)
+
+```mermaid
+flowchart TD
+  Social(["/social"]) --> AuthCheck{"Oturum var mı?"}
+  AuthCheck -- "Hayır" --> GuestSocial["Sosyal özellikler için giriş yap · Giriş Yap / Kayıt Ol"]
+  AuthCheck -- "Evet" --> Tabs{"Gruplar / Arkadaşlar"}
+
+  Tabs -- "Arkadaşlar" --> Search["Kullanıcı adı ara · debounce 250ms · en az 2 karakter"]
+  Search --> Found{"Sonuç var mı?"}
+  Found -- "Hayır" --> Stay["Liste değişmez; boş arama kartı yok"]
+  Found -- "Evet" --> AddBtn["Ekle -> POST friends/requests"]
+  AddBtn -- "Hata" --> ApiToast["API hata toast"]
+  AddBtn -- "OK" --> ReqSent["Toast: @kullanıcı istek gönderildi"]
+
+  Tabs -- "Arkadaşlar" --> Share["Davet Bağlantısı Paylaş"]
+  Share --> InviteUrl["/invite/:token kopyala veya Web Share"]
+
+  Tabs -- "Gelen istek" --> Respond{"Kabul / X"}
+  Respond -- "Kabul" --> FriendAdded["Arkadaş eklendi"]
+  Respond -- "X" --> DeclineReq["İstek kalkar"]
+
+  FriendAdded --> UserProfile["/users/:username"]
+  UserProfile --> ProfileActions["Arkadaş Ekle / İstek Gönderildi / Arkadaşlıktan Çıkar / Engelle"]
 ```
 
 ---
 
-## 7. Takvim ve İlerleme İstatistiklerini Görüntüleme (`/progress`)
+## 10. Davet Önizleme (`/invite/:token`)
 
 ```mermaid
 flowchart TD
-  Progress(["Ekran: İlerleme (/progress)"]) --> Period{"Dönem Seçimi"}
-  Period -- "Hafta / Ay / Yıl" --> QueryStats["GET /api/v1/stats?period=..."]
-  QueryStats -- "Yükleniyor" --> Skeleton["SkeletonLoader Kartları"]
-  QueryStats -- "Hata" --> ErrState["ErrorState + Yeniden Dene"]
-  QueryStats -- "200 OK" --> RenderCharts["StatTile + TrendAreaChart + CalendarHeatmap + Kırılım"]
-
-  RenderCharts --> TapDay["Isı Haritasında Bir Güne Tıkla"]
-  TapDay --> DayTooltip["O Günün Tamamlanan/Planlı Özeti Göster"]
-
-  RenderCharts --> TapHabit["Kırılım Satırından Alışkanlığa Tıkla"]
-  TapHabit --> HabitDetail["Ekran: /habits/:id"]
+  DeepLink(["/?join= veya /?invite= veya /invite/:token"]) --> Preview["GET davet"]
+  Preview -- "Geçersiz" --> Invalid["Davet Geçersiz · Ana Sayfaya Dön"]
+  Preview -- "OK" --> Kind{"Grup / Arkadaşlık"}
+  Kind --> Guest{"Oturum var mı?"}
+  Guest -- "Hayır + Katıl" --> AuthRedirect["/auth?redirect=/invite/:token"]
+  Guest -- "Hayır + Reddet" --> Home["/"]
+  Guest -- "Evet + zaten üye" --> Already["Zaten bu gruptasın · Gruba Git"]
+  Guest -- "Evet" --> Respond["Katıl / Kabul Et veya Reddet"]
+  Respond -- "Grup kabul" --> GroupDetail["/social/groups/:id"]
+  Respond -- "Arkadaş kabul / red" --> Social["/social"]
 ```
 
 ---
 
-## 8. Arkadaş Ekleme ve Davet Gönderme (`/social` -> `Arkadaşlar`)
+## 11. Grup Oluşturma ve Ortak Alışkanlık (`/social/groups/new`, `/social/groups/:id`)
 
 ```mermaid
 flowchart TD
-  Social(["Ekran: /social (Arkadaşlar Sekmesi)"]) --> AuthCheck{"Oturum ve @kullaniciadi Var mı?"}
-  AuthCheck -- "Hayır" --> PromptHandle["Giriş veya @kullaniciadi Belirleme Akışı"]
-  AuthCheck -- "Evet" --> Action{"Eylem Seçimi"}
-
-  Action -- "Kullanıcı Adı Ara" --> SearchInput["@kullaniciadi Yaz (Debounce 300ms)"]
-  SearchInput --> GetUsers["GET /api/v1/users/search?q=..."]
-  GetUsers -- "Bulunamadı" --> EmptySearch["Sonuç yok · Davet linki paylaş önerisi"]
-  GetUsers -- "Bulundu" --> SendReq["Arkadaş Ekle -> POST /api/v1/friends/requests"]
-  SendReq -- "403 Gizlilik" --> PrivacyErr["Toast: Bu kullanıcı arkadaşlık isteği kabul etmiyor"]
-  SendReq -- "201 Created" --> ReqSent["Buton Durumu: İstek Gönderildi"]
-
-  Action -- "Davet Linki Paylaş" --> CreateLink["POST /api/v1/invites (type: friend)"]
-  CreateLink --> ShareSheet["Link Kopyalandı / Web Share API"]
-
-  Action -- "Gelen İstek" --> Respond{"Kabul Et / Reddet"}
-  Respond -- "Kabul Et" --> AcceptReq["POST /api/v1/friends/requests/:id/respond"]
-  AcceptReq --> FriendAdded["Arkadaş Listesine Eklendi + Profil Açılabilir"]
-  Respond -- "Reddet" --> DeclineReq["İstek Kaldırılır"]
-```
-
----
-
-## 9. Grup Oluşturma ve Ortak Alışkanlık Yönetimi
-
-```mermaid
-flowchart TD
-  GroupNew(["/social -> + Yeni Grup (/social/groups/new)"]) --> GroupForm["Grup Adı + Açıklama Gir"]
+  GroupNew(["/social -> Yeni Grup"]) --> GroupForm["/social/groups/new · Grup Adı + Kısa Açıklama"]
   GroupForm --> CreateGroup["POST /api/v1/groups"]
-  CreateGroup -- "201 Created" --> GroupDetail["Ekran: /social/groups/:id"]
+  CreateGroup -- "OK" --> GroupDetail["/social/groups/:id"]
+  CreateGroup -- "Misafir / hata" --> ToastErr["Grup oluşturulamadı"]
 
-  GroupDetail --> SubAction{"Grup İşlemi"}
-  SubAction -- "Davet Et" --> GenInvite["POST /api/v1/invites (type: group)"]
-  GenInvite --> ShareUrl["/invite/:token Paylaş"]
-  ShareUrl --> InviteeOpen["Alıcı /invite/:token Açar"]
-  InviteeOpen --> Preview["GET /api/v1/invites/:token"]
-  Preview -- "410 Süresi Dolmuş" --> ExpiredCard["Hata Kartı: Bağlantı geçersiz"]
-  Preview -- "200 OK" --> JoinBtn["Katıl Butonu -> POST /api/v1/invites/:token/respond"]
-  JoinBtn --> GroupDetail
+  GroupDetail --> SubAction{"Grup işlemi"}
+  SubAction -- "Üye davet et" --> GenInvite["Davet üret · sheet Gruba Davet Et"]
+  GenInvite --> ShareUrl["Bağlantıyı Kopyala · 7 gün"]
+  ShareUrl --> InviteFlow["/invite/:token"]
 
-  SubAction -- "Gruba Alışkanlık Ekle" --> NewGroupHabit["/habits/new?groupId=:id"]
-  SubAction -- "Ortak Check-in" --> GroupCheckin["PUT /api/v1/habits/:id/check-ins/:day"]
-  GroupCheckin --> UpdateMatrix["Haftalık Grup Matrisi Güncellenir"]
+  SubAction -- "Gruba Ekle" --> NewGroupHabit["/habits/new?groupId=:id"]
+  SubAction -- "İşaretle / Tamamlandı" --> GroupCheckin["Bugünkü check-in"]
+  GroupCheckin --> UpdateMatrix["Haftalık Grup Matrisi"]
 
-  SubAction -- "Üye Teşviki" --> CheerBtn["Alkışla / Dürt -> POST /api/v1/groups/:id/reactions"]
-  CheerBtn -- "429 Günlük Limit" --> LimitToast["Toast: Bugünkü teşvik limitine ulaştın"]
-  CheerBtn -- "201 Created" --> SentToast["Toast: Teşvik gönderildi"]
+  SubAction -- "Alkış" --> CheerBtn["POST reactions type cheer"]
+  CheerBtn -- "Hata / 429" --> LimitToast["API hata toast"]
+  CheerBtn -- "OK" --> SentToast["Alkış gönderildi."]
 
-  SubAction -- "Ayrıl / Sahiplik Devret" --> LeaveCheck{"Grup Sahibi misin?"}
-  LeaveCheck -- "Evet ve Başka Üye Var" --> TransferFirst["Önce Başka Üyeye Sahiplik Devret"]
-  LeaveCheck -- "Hayır veya Tek Üye" --> LeaveReq["POST /api/v1/groups/:id/leave"]
+  SubAction -- "Grup ayarları" --> SettingsSheet["Ad kaydet · Devret · Çıkar · Gruptan Ayrıl"]
+  SettingsSheet -- "Ayrıl" --> LeaveReq["POST leave"]
+  LeaveReq -- "TRANSFER_REQUIRED" --> TransferToast["Önce sahipliği başka üyeye devret"]
+  LeaveReq -- "OK" --> SocialBack["/social"]
 ```
 
 ---
 
-## 10. Bildirim ve Hatırlatma Ayarları (`/settings/notifications` & `/notifications`)
+## 12. Bildirim Merkezi ve Hatırlatma Ayarları
 
 ```mermaid
 flowchart TD
-  NotifSettings(["Ekran: /settings/notifications"]) --> TogglePush{"Web Push Anahtarını Aç"}
-  TogglePush --> CheckSupport{"Tarayıcı Push Destekliyor mu?"}
-  CheckSupport -- "Hayır" --> UnsupportedNote["Bilgi: Bu tarayıcı Web Push desteklemiyor; uygulama içi bildirimler aktif"]
-  CheckSupport -- "Evet" --> AskPerm["Notification.requestPermission()"]
-  AskPerm -- "Denied (Reddedildi)" --> DeniedBanner["InlineBanner: Tarayıcı ayarlarından bildirim izni ver"]
-  AskPerm -- "Granted (İzin Verildi)" --> Subscribe["PushManager.subscribe -> POST /api/v1/push/subscribe"]
-  Subscribe -- "200 OK" --> SavePrefs["Hatırlatma Saati & Sessiz Saatler -> PATCH /api/v1/notifications/preferences"]
-  SavePrefs --> SavedToast["Toast: Bildirim tercihleri kaydedildi"]
+  BellTap(["Zil / Bildirimler"]) --> NotifCenter["/notifications"]
+  NotifCenter --> Guest{"Oturum var mı?"}
+  Guest -- "Hayır" --> EmptyGuest["Şimdilik yeni bir bildirimin yok."]
+  Guest -- "Evet" --> List["BUGÜN / DÜN / DAHA ÖNCE"]
+  List --> ReadAll["Tümünü Okundu İşaretle"]
+  List --> OpenItem["groupId -> grup · friend_request -> /social"]
+  NotifCenter --> Gear{"pushEnabled?"}
+  Gear -- "Evet" --> NotifSettings["/settings/notifications"]
 
-  BellTap(["TopBar Zil İkonu"]) --> NotifCenter["Ekran: /notifications"]
-  NotifCenter --> ReadAll["Tümünü Okundu İşaretle -> POST /api/v1/notifications/read-all"]
+  NotifSettings --> Session{"Oturum?"}
+  Session -- "Hayır" --> NeedLogin["Giriş Yap"]
+  Session -- "Evet" --> PushState{"Push durumu"}
+  PushState -- "Sunucu kapalı" --> ServerOff["Uygulama içi kutu çalışır"]
+  PushState -- "Destek yok" --> Unsupported["Cihaz / iOS Ana Ekrana Ekle notu"]
+  PushState -- "İzin reddedildi" --> Denied["Tarayıcı site ayarlarından izin"]
+  PushState -- "Kapalı" --> Enable["Bu Cihazda Aç -> izin + subscribe"]
+  PushState -- "Açık" --> Disable["Bu Cihazda Kapat"]
+  Enable --> Prefs["Günlük Hatırlatma · Sessiz Saatler · Tercihleri Kaydet"]
+  Prefs --> SavedToast["Bildirim tercihleri kaydedildi."]
+```
+
+Profil menüsünde `Bildirimler ve Hatırlatmalar` satırı yalnızca `pushEnabled` iken görünür.
+
+---
+
+## 13. Profil ve Ayarlar (`/profile`, `/settings/*`)
+
+```mermaid
+flowchart TD
+  Profile(["/profile"]) --> Who{"Oturum?"}
+  Who -- "Hayır" --> GuestCard["Misafir Modu · Giriş Yap / Hesap Oluştur"]
+  Who -- "Evet" --> UserCard["Kimlik · @kullaniciadi kopyala · Davet Paylaş · eşitleme satırı"]
+
+  Profile --> LocalPrefs["Tema: Sistem/Açık/Koyu · Haftanın İlk Günü"]
+  Profile --> Menu{"Ayar satırı"}
+  Menu -- "Hesap ve Güvenlik" --> Account["/settings/account"]
+  Menu -- "Bildirimler" --> Notif["/settings/notifications"]
+  Menu -- "Gizlilik ve Sosyal" --> Privacy["/settings/privacy"]
+  Menu -- "Eşitleme ve Veri / Veri ve Yedekleme" --> Data["/settings/data"]
+
+  Account --> AccOps["Görünen ad · kullanıcı adı · yedek şifre / OTP sıfırlama · tüm cihazlardan çıkış · hesabı sil"]
+  AccOps -- "Sil + yönetilen grup" --> TransferGroups["Önce grupları devret"]
+
+  Privacy --> PrivOps["Arkadaşlık İstekleri · Grup Davetleri · Engellenenler"]
+  PrivOps --> PatchPrivacy["PATCH privacy"]
+
+  Data --> DataOps{"İşlem"}
+  DataOps -- "Şimdi Eşitle" --> SyncNow["flush + syncFromServer"]
+  DataOps -- "JSON Dışa / İçe Aktar" --> Backup["Yerel yedek"]
+  DataOps -- "Misafir aktarım" --> Migrate["Tümünü Aktar / Aynı Adları Atla / Yerel Taslakları Sil"]
+  DataOps -- "Önbellek / yerel sil" --> ClearLocal["Sıfırla ve Yenile veya Tüm Yerel Verileri Sil"]
+
+  Profile --> Logout["Çıkış Yap · onay diyaloğu"]
+  Profile --> Pwa["Ana Ekrana Ekle · Güncelleme · Geri Bildirim ve Destek"]
+```
+
+`/settings/appearance` `/profile` üzerine yönlenir. Hesap silme `/settings/account` içindedir; `/settings/data` yedek ve cihaz verisini yönetir.
+
+---
+
+## 14. Çevrimdışı Kullanım ve Eşitleme Çakışması
+
+```mermaid
+flowchart TD
+  OfflineAction(["Çevrimdışı check-in / düzenleme"]) --> SaveIDB["IndexedDB + bekleyen kuyruk"]
+  SaveIDB --> Dot["SyncStatusDot: Çevrimdışı"]
+  Dot --> NetworkEvent{"Bağlantı / sekme odağı"}
+  NetworkEvent --> FlushQueue["Kuyruğu gönder"]
+  FlushQueue -- "200 OK" --> Idle["Nokta gizlenir"]
+  FlushQueue -- "409" --> ShowConflict["Bugün veya /settings/data bandı"]
+  ShowConflict --> UserChoice{"Seçim"}
+  UserChoice -- "Cihazdakini Koru" --> ForceRetry["Yerel değer yeniden gönderilir"]
+  UserChoice -- "Sunucudakini Al" --> DiscardLocal["Sunucu değeri alınır"]
 ```
 
 ---
 
-## 11. Profil, Gizlilik, Güvenlik ve Veri Yedekleme (`/settings/*`)
+## 15. Bulunamadı Durumları
 
 ```mermaid
 flowchart TD
-  Settings(["Ekran: /profile -> Ayar Alt Sayfaları"]) --> Branch{"Ayar Kategorisi"}
-
-  Branch -- "Gizlilik (/settings/privacy)" --> PrivacyOpts["Profil Görünürlüğü + Davet İzinleri + Engellenenler"]
-  PrivacyOpts --> PatchPrivacy["PATCH /api/v1/privacy"]
-
-  Branch -- "Güvenlik (/settings/security)" --> SecOpts{"İşlem"}
-  SecOpts -- "Şifre Değiştir" --> PassReq["POST /api/v1/auth/password"]
-  SecOpts -- "Kurtarma Kodu Yenile" --> RecGen["POST /api/v1/auth/recovery-code"]
-  SecOpts -- "Tüm Oturumları Kapat" --> RevokeAll["POST /api/v1/auth/logout-all"]
-
-  Branch -- "Veri (/settings/data)" --> DataOpts{"İşlem"}
-  DataOpts -- "JSON Dışa Aktar" --> ExportJson["GET /api/v1/backup/export -> .json İndir"]
-  DataOpts -- "JSON İçe Aktar" --> FilePick["Dosya Seç -> Şema Önizleme -> POST /api/v1/backup/import"]
-  DataOpts -- "Hesabı Kalıcı Sil" --> DelConfirm["Şifre + Onay Metni -> DELETE /api/v1/account"]
-```
-
----
-
-## 12. Çevrimdışı Kullanım ve Eşitleme Çakışması Kurtarma
-
-```mermaid
-flowchart TD
-  OfflineAction(["Çevrimdışı Check-in / Düzenleme"]) --> SaveIDB["IndexedDB Kuyruğuna Yaz (idempotency_key + base_revision)"]
-  SaveIDB --> NetworkEvent{"Bağlantı Geldi / Sekme Odaklandı"}
-  NetworkEvent --> FlushQueue["Sırayla Sunucuya Gönder"]
-  FlushQueue -- "200 OK" --> RemoveQueue["Kuyruktan Sil + SyncStatusDot Gizle"]
-  FlushQueue -- "409 Conflict" --> ShowConflict["InlineBanner: Çakışma tespit edildi"]
-  ShowConflict --> UserChoice{"Kullanıcı Seçimi"}
-  UserChoice -- "Cihazdaki Değeri Koru" --> ForceRetry["Güncel revision ile Tekrar Gönder"]
-  UserChoice -- "Sunucudakini Al" --> DiscardLocal["Yerel Taslağı Sil + Sunucu Verisini Çek"]
+  Unknown(["Bilinmeyen rota"]) --> NotFound["Sayfa bulunamadı · Bugün'e Dön"]
+  MissingHabit(["/habits/:id yok"]) --> HabitMiss["Alışkanlık bulunamadı · Alışkanlıklara Dön"]
+  MissingGroup(["/social/groups/:id yok"]) --> GroupMiss["Grup bulunamadı · Sosyal'e Dön"]
+  MissingUser(["/users/:username yok"]) --> UserMiss["Profil bulunamadı · Geri Dön"]
 ```

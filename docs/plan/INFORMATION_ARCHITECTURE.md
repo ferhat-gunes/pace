@@ -31,7 +31,13 @@ flowchart LR
   Invite["/invite/:token (Davet Önizleme)"] --> Social
   Invite --> Auth
 
-  Profile --> Settings["/settings/* (Ayar Alt Sayfaları)"]
+  Profile --> Account["/settings/account (Hesap ve Güvenlik)"]
+  Profile --> NotifSettings["/settings/notifications (Bildirimler)"]
+  Profile --> Privacy["/settings/privacy (Gizlilik ve Sosyal)"]
+  Profile --> Data["/settings/data (Eşitleme ve Veri)"]
+  SettingsProfile["/settings/profile"] --> Account
+  SettingsSecurity["/settings/security"] --> Account
+  SettingsAppearance["/settings/appearance"] --> Profile
 ```
 
 ---
