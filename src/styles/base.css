@@ -59,6 +59,14 @@
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
+
+  [aria-selected="true"],
+  [aria-pressed="true"],
+  [aria-checked="true"],
+  [aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
 }
 
 .font-mono-num {

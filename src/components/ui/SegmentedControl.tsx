@@ -94,7 +94,7 @@ export function SegmentedControl<T extends string>({
               onClick={() => onChange(opt.value)}
               className={`type-label relative z-10 inline-flex min-h-[var(--control-h)] items-center justify-center truncate rounded-none px-1.5 font-semibold cursor-pointer transition-colors duration-150 sm:px-2.5 ${
                 active
-                  ? 'text-[var(--on-accent-primary)] underline decoration-2 underline-offset-2'
+                  ? 'text-[var(--on-accent-primary)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -121,7 +121,7 @@ export function FilterChip({ label, selected, onClick }: FilterChipProps) {
       onClick={onClick}
       className={`type-label pressable inline-flex min-h-[var(--control-h)] shrink-0 items-center rounded-[var(--radius-pill)] border px-3.5 font-semibold cursor-pointer ${
         selected
-          ? 'border-[var(--cta-border)] bg-[var(--cta-fill)] text-[var(--cta-text)] underline decoration-2 underline-offset-2'
+          ? 'border-[var(--cta-border)] bg-[var(--cta-fill)] text-[var(--cta-text)]'
           : 'border-[var(--border-control)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--brand-text)] hover:bg-[var(--brand-subtle)]'
       }`}
     >

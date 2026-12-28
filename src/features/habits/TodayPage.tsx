@@ -284,7 +284,7 @@ export function TodayPage() {
                 aria-pressed={isSelected}
                 className={`relative z-10 flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border cursor-pointer transition-colors duration-150 ${
                   isSelected
-                    ? 'border-transparent text-[var(--on-accent-primary)] underline decoration-2 underline-offset-2'
+                    ? 'border-transparent text-[var(--on-accent-primary)]'
                     : 'border-[var(--border-control)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--brand-text)]'
                 }`}
               >

@@ -147,7 +147,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       aria-current={active ? 'page' : undefined}
                       className={`pressable flex min-h-[44px] items-center gap-3 rounded-[var(--radius-md)] px-3 type-label font-semibold ${
                         active
-                          ? 'bg-[var(--cta-fill)] text-[var(--cta-text)] underline decoration-2 underline-offset-2'
+                          ? 'bg-[var(--cta-fill)] text-[var(--cta-text)]'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
                       }`}
                     >
@@ -169,7 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-current={pathname === '/notifications' ? 'page' : undefined}
                 className={`pressable flex min-h-[44px] items-center gap-3 rounded-[var(--radius-md)] px-3 type-label font-semibold ${
                   pathname === '/notifications'
-                    ? 'bg-[var(--cta-fill)] text-[var(--cta-text)] underline decoration-2 underline-offset-2'
+                    ? 'bg-[var(--cta-fill)] text-[var(--cta-text)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -195,7 +195,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }
                 className={`pressable flex min-h-[44px] items-center gap-3 rounded-[var(--radius-md)] px-3 type-label font-semibold ${
                   pathname === '/profile' || pathname.startsWith('/settings')
-                    ? 'bg-[var(--cta-fill)] text-[var(--cta-text)] underline decoration-2 underline-offset-2'
+                    ? 'bg-[var(--cta-fill)] text-[var(--cta-text)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -295,7 +295,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       aria-current={active ? 'page' : undefined}
                       className={`relative z-10 flex h-[var(--control-h)] min-w-0 flex-col items-center justify-center gap-0.5 rounded-none px-1 type-label font-semibold transition-colors duration-150 ${
                         active
-                          ? 'text-[var(--cta-text)] underline decoration-2 underline-offset-2'
+                          ? 'text-[var(--cta-text)]'
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >

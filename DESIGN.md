@@ -19,6 +19,6 @@ PACE arayüzü mevcut düzeni korur. Renkler `src/styles/tokens.css` içindeki C
 - **İlerleme:** açık dolu `#6A4900` / boş `#E2E5EC`; koyu dolu `#EFC94C` / boş `#2B313E`. Kare kutu alttan yüzdeye kadar dolar; yüzde metni görünür kalır. Çubukta da sayısal değer görünür.
 - **Odak:** açık `#6A4900`, koyu `#EFC94C`, `2px` outline ve `2px` offset, `:focus-visible`
 - **Durumlar:** varsayılan, hover, focus, active, selected, disabled yalnızca mevcut tokenları kullanır. Disabled opaklık ile soluklaştırılmaz.
-- **Seçim:** hafta/ay/yıl ve benzeri tekil seçicilerde onay işareti yoktur. Seçili durum dolgu, kalın yazı veya alt çizgi ile görünür. Tamamlanan alışkanlık işaret kullanır.
+- **Seçim:** hafta/ay/yıl ve benzeri tekil seçicilerde onay işareti yoktur. Seçili durum sarı dolgu ve kontrast yazı ile görünür. Alt çizgi yalnızca metin bağlantılarında kullanılır. Tamamlanan alışkanlık işaret kullanır.
 - **Hareket:** yay taşması yok, sayı sayacı yok, keskin köşede ölçek hover yok. `will-change` sürekli açık tutulmaz.
 - **Bileşen Atölyesi:** Storybook (`npm run storybook`)

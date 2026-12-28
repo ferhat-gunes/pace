@@ -193,10 +193,11 @@ export function CalendarHeatmap({ days, onSelectDay }: CalendarHeatmapProps) {
               key={day.date}
               type="button"
               onClick={() => handleSelect(day)}
+              aria-pressed={isSelected}
               aria-label={`${formatShortDateTr(day.date)}: %${day.percent} (${day.completed}/${day.planned})`}
               className={`heatmap-cell flex h-7 w-full items-center justify-center rounded-[var(--radius-sm)] border type-caption font-semibold cursor-pointer ${cellStyle} ${
                 isSelected
-                  ? 'underline decoration-2 ring-2 ring-[var(--brand-text)] ring-offset-2 ring-offset-[var(--bg-canvas)]'
+                  ? 'ring-2 ring-[var(--brand-text)] ring-offset-2 ring-offset-[var(--bg-canvas)]'
                   : ''
               }`}
             >
@@ -206,9 +207,7 @@ export function CalendarHeatmap({ days, onSelectDay }: CalendarHeatmapProps) {
               {day.status === 'done' && <span aria-hidden="true">✓</span>}
               {day.status === 'partial' && <span aria-hidden="true">·</span>}
               {isSelected && day.status !== 'done' && day.status !== 'over_limit' && (
-                <span className="underline decoration-2" aria-hidden="true">
-                  {day.percent}
-                </span>
+                <span aria-hidden="true">{day.percent}</span>
               )}
             </button>
           );

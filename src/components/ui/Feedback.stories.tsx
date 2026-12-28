@@ -34,7 +34,7 @@ export const Durumlar: StoryObj = {
         </span>
       </div>
       <nav aria-label="Örnek gezinme" className="flex border border-[var(--border-control)]">
-        <span className="flex h-[var(--control-h)] flex-1 items-center justify-center bg-[var(--cta-fill)] type-caption font-semibold text-[var(--cta-text)] underline">
+        <span className="flex h-[var(--control-h)] flex-1 items-center justify-center bg-[var(--cta-fill)] type-caption font-semibold text-[var(--cta-text)]">
           Bugün
         </span>
         <span className="flex h-[var(--control-h)] flex-1 items-center justify-center type-caption font-semibold text-[var(--text-secondary)]">
