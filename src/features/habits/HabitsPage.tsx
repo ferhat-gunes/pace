@@ -63,7 +63,7 @@ export function HabitsPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[24px] font-bold tracking-tight text-[var(--text-primary)]">
+        <h1 className="type-title font-bold tracking-tight text-[var(--text-primary)]">
           Alışkanlıklar
         </h1>
         <Link to="/habits/new" className="hidden lg:inline-flex">
@@ -77,7 +77,7 @@ export function HabitsPage() {
       <div className="flex flex-col gap-1.5">
         <label
           htmlFor="habit-search-input"
-          className="text-[13px] font-semibold text-[var(--text-primary)]"
+          className="type-label font-semibold text-[var(--text-primary)]"
         >
           Alışkanlık ara
         </label>
@@ -93,7 +93,7 @@ export function HabitsPage() {
             placeholder="Örn. Kitap, Yürüyüş..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-[48px] w-full rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] pl-10 pr-3.5 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--accent-primary)]"
+            className="h-[var(--control-h)] w-full rounded-none border border-[var(--border-control)] bg-[var(--surface-subtle)] pl-10 pr-3.5 type-body text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--brand-text)]"
           />
         </div>
       </div>
@@ -167,7 +167,7 @@ export function HabitsPage() {
                   className="min-w-0 flex-1"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
+                    <span className="truncate type-body font-semibold text-[var(--text-primary)]">
                       {habit.name}
                     </span>
                     {habit.groupId && (
@@ -177,7 +177,7 @@ export function HabitsPage() {
                       />
                     )}
                   </div>
-                  <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
+                  <p className="mt-0.5 type-caption text-[var(--text-secondary)]">
                     {describeHabitRuleTr(habit)} ·{' '}
                     <span className="font-mono-num">{streak.current} gün seri</span>
                   </p>
@@ -197,12 +197,9 @@ export function HabitsPage() {
                     to="/habits/$habitId"
                     params={{ habitId: habit.id }}
                     aria-label={`${habit.name} detayları`}
-                    className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-[var(--radius-pill)] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]"
+                    className="inline-flex h-[var(--control-h)] w-[var(--control-h)] items-center justify-center rounded-none text-[var(--text-secondary)] hover:bg-[var(--brand-subtle)]"
                   >
-                    <ChevronRight
-                      className="h-5 w-5 transition-transform duration-150 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
+                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
                   </Link>
                 )}
               </SurfaceCard>

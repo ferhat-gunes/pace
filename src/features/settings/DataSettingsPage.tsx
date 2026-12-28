@@ -140,8 +140,10 @@ export function DataSettingsPage() {
       {user && (
         <SurfaceCard padding="lg" className="flex flex-col gap-3.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Bulut Eşitleme</h2>
-            <span className="text-[12px] font-semibold text-[var(--text-secondary)]">
+            <h2 className="type-section font-semibold text-[var(--text-primary)]">
+              Bulut Eşitleme
+            </h2>
+            <span className="type-caption font-semibold text-[var(--text-secondary)]">
               {syncState === 'offline'
                 ? 'Çevrimdışı'
                 : syncState === 'error'
@@ -151,7 +153,7 @@ export function DataSettingsPage() {
                     : 'Çevrimiçi'}
             </span>
           </div>
-          <p className="text-[13px] text-[var(--text-secondary)]">
+          <p className="type-body text-[var(--text-secondary)]">
             Son eşitleme: <strong>{formatSyncTime(lastSyncedAt)}</strong> · Bekleyen işlem:{' '}
             <strong className="font-mono-num">{pendingCount}</strong>
           </p>
@@ -253,8 +255,8 @@ export function DataSettingsPage() {
       )}
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">JSON Yedekleme</h2>
-        <p className="text-[13px] text-[var(--text-secondary)]">
+        <h2 className="type-section font-semibold text-[var(--text-primary)]">JSON Yedekleme</h2>
+        <p className="type-body text-[var(--text-secondary)]">
           Mevcut veri: <strong className="font-mono-num">{habits.length}</strong> alışkanlık ·{' '}
           <strong className="font-mono-num">{checkins.length}</strong> kayıt. Tüm geçmişini JSON
           dosyası olarak dışa veya içe aktarabilirsin.
@@ -279,10 +281,10 @@ export function DataSettingsPage() {
       </SurfaceCard>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3 border-[var(--status-danger)]">
-        <h2 className="text-[15px] font-semibold text-[var(--status-danger-text)]">
+        <h2 className="type-section font-semibold text-[var(--status-danger-text)]">
           {user ? 'Cihaz Önbelleğini Sıfırla' : 'Yerel Verileri Temizle'}
         </h2>
-        <p className="text-[13px] text-[var(--text-secondary)]">
+        <p className="type-body text-[var(--text-secondary)]">
           {user
             ? 'Bu cihazdaki yerel önbelleği temizler ve hesabındaki verileri buluttan yeniden indirir. Hesabındaki veriler silinmez.'
             : 'Bu cihazdaki tüm yerel alışkanlıkları ve kayıtları kalıcı olarak siler.'}

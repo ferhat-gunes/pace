@@ -1,21 +1,23 @@
 @import "tailwindcss";
-@import "@fontsource-variable/urbanist";
-@import "@fontsource/jetbrains-mono/latin-500.css";
-@import "@fontsource/jetbrains-mono/latin-600.css";
-@import "@fontsource/jetbrains-mono/latin-ext-500.css";
-@import "@fontsource/jetbrains-mono/latin-ext-600.css";
+@import "@fontsource-variable/host-grotesk";
+@import "@fontsource-variable/geist-mono";
 @import "./tokens.css";
 
 @theme {
-  --font-sans: "Urbanist Variable", "Urbanist", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: "Host Grotesk Variable", "Host Grotesk", system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
 }
 
 @layer base {
   html {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    accent-color: var(--brand-text);
+    color-scheme: light dark;
     font-family: var(--font-sans);
+    font-size: var(--type-body);
+    line-height: var(--leading-body);
+    font-size-adjust: from-font;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -31,19 +33,72 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent-primary);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    border-radius: 0;
+  }
+
+  svg.lucide,
+  svg.lucide * {
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
     outline-offset: 2px;
   }
 }
 
 .font-mono-num {
   font-family: var(--font-mono);
+  font-size-adjust: ch-width from-font;
   font-variant-numeric: tabular-nums;
 }
 
+.type-caption {
+  font-size: var(--type-caption);
+  line-height: var(--leading-caption);
+}
+
+.type-label {
+  font-size: var(--type-label);
+  line-height: var(--leading-label);
+}
+
+.type-body {
+  font-size: var(--type-body);
+  line-height: var(--leading-body);
+}
+
+.type-section {
+  font-size: var(--type-section);
+  line-height: var(--leading-section);
+}
+
+.type-title {
+  font-size: var(--type-title);
+  line-height: var(--leading-title);
+}
+
+.type-welcome {
+  font-size: var(--type-welcome);
+  line-height: var(--leading-welcome);
+}
+
 .glass-surface {
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background-color: var(--surface-card);
 }
 
 @keyframes pace-tab-enter {
@@ -275,7 +330,7 @@
 }
 
 .check-pop {
-  animation: pace-check-pop 280ms var(--ease-spring);
+  animation: pace-check-pop 180ms var(--ease-out);
 }
 
 .check-ripple {
@@ -283,7 +338,7 @@
 }
 
 .ring-celebrate {
-  animation: pace-ring-celebrate 380ms var(--ease-spring);
+  animation: pace-ring-celebrate 200ms var(--ease-out);
 }
 
 .flame-alive {
@@ -293,7 +348,7 @@
 
 .stepper-bump {
   display: inline-block;
-  animation: pace-stepper-bump 180ms var(--ease-spring);
+  animation: pace-stepper-bump 140ms var(--ease-out);
 }
 
 .skeleton-shimmer,
@@ -307,8 +362,8 @@
   position: absolute;
   inset: 0;
   width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  animation: pace-shimmer-sweep 1.5s var(--ease-in-out) infinite;
+  background: linear-gradient(90deg, transparent, var(--brand-subtle), transparent);
+  animation: pace-shimmer-sweep 1.5s var(--ease-in-out) 1;
   pointer-events: none;
 }
 
@@ -317,7 +372,7 @@
   position: absolute;
   inset: 0;
   width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+  background: linear-gradient(90deg, transparent, var(--brand-subtle), transparent);
   animation: pace-shimmer-sweep 500ms var(--ease-out) 1 forwards;
   pointer-events: none;
 }
@@ -362,7 +417,7 @@
 }
 
 .pressable:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: none;
 }
 
 .hover-lift {
@@ -371,48 +426,45 @@
 }
 
 .fab-spring {
-  transition: transform 200ms var(--ease-spring), background-color var(--dur-control)
-    var(--ease-out), box-shadow var(--dur-control) var(--ease-out);
+  transition: background-color var(--dur-control) var(--ease-out), box-shadow var(--dur-control)
+    var(--ease-out);
 }
 
 .fab-spring:active {
-  transform: scale(0.92);
+  transform: none;
 }
 
 .heatmap-cell {
-  transition: transform 140ms var(--ease-spring), box-shadow 160ms var(--ease-out);
+  transition: border-color 140ms var(--ease-out), box-shadow 160ms var(--ease-out);
 }
 
 .heatmap-cell:active {
-  transform: scale(0.9);
+  transform: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .hover-lift:hover {
-    transform: translateY(-2px);
     border-color: var(--border-strong);
-  }
-
-  .fab-spring:hover {
-    transform: scale(1.06);
-  }
-
-  .fab-spring:hover .fab-plus {
-    transform: rotate(90deg);
-  }
-
-  .heatmap-cell:hover {
-    transform: scale(1.14);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 120ms !important;
-    scroll-behavior: auto !important;
+  .tab-enter,
+  .tab-enter-right,
+  .tab-enter-left,
+  .stagger-list > *,
+  .check-pop,
+  .check-ripple,
+  .ring-celebrate,
+  .flame-alive,
+  .stepper-bump,
+  .skeleton-shimmer::after,
+  .progress-shimmer::after,
+  .trend-line-draw,
+  .trend-area-fade,
+  .popover-content,
+  .dialog-overlay,
+  .dialog-content {
+    animation: none !important;
   }
 }

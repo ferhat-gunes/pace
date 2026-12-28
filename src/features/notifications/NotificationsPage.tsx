@@ -86,7 +86,7 @@ export function NotificationsPage() {
           <IconButton label="Geri dön" onClick={() => void navigate({ to: '/' })}>
             <ArrowLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
-          <h1 className="text-[20px] font-bold text-[var(--text-primary)]">Bildirimler</h1>
+          <h1 className="type-title font-bold text-[var(--text-primary)]">Bildirimler</h1>
         </div>
         <div className="flex items-center gap-1">
           {items.length > 0 && (
@@ -137,7 +137,7 @@ export function NotificationsPage() {
             if (list.length === 0) return null;
             return (
               <div key={grp} className="flex flex-col gap-2">
-                <h2 className="px-1 text-[11px] font-semibold tracking-wider text-[var(--text-muted)]">
+                <h2 className="px-1 type-label font-semibold tracking-wider text-[var(--text-muted)]">
                   {grp}
                 </h2>
                 <SurfaceCard
@@ -170,17 +170,15 @@ export function NotificationsPage() {
                         }}
                         className="flex items-start gap-3 rounded-[var(--radius-md)] px-3 py-3 text-left hover:bg-[var(--surface-subtle)] cursor-pointer"
                       >
-                        <div className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface-subtle)] text-[var(--accent-primary)]">
+                        <div className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface-subtle)] text-[var(--accent-ink)]">
                           <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                           {!n.readAt && (
-                            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[var(--accent-streak)]" />
+                            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-none bg-[var(--accent-streak)]" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-medium text-[var(--text-primary)]">
-                            {msg}
-                          </p>
-                          <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
+                          <p className="type-body font-medium text-[var(--text-primary)]">{msg}</p>
+                          <span className="font-mono-num type-caption text-[var(--text-muted)]">
                             {formatLocalTime(n.createdAt)}
                           </span>
                         </div>

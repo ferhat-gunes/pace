@@ -48,15 +48,15 @@ export function SheetModal({
       <Drawer.Root open={open} onOpenChange={handleOpenChange} dismissible={!preventClose}>
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[2px]" />
-          <Drawer.Content className="glass-surface fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-[var(--radius-xl)] border-t border-[var(--border-glass)] bg-[var(--surface-elevated)] px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 outline-none">
-            <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[var(--border-strong)]" />
+          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] flex-col rounded-t-[var(--radius-xl)] border-t border-[var(--border-glass)] bg-[var(--surface-elevated)] px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 outline-none">
+            <div className="mx-auto mb-3 h-1 w-9 rounded-none bg-[var(--border-strong)]" />
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
-                <Drawer.Title className="text-[18px] font-semibold text-[var(--text-primary)]">
+                <Drawer.Title className="type-section font-semibold text-[var(--text-primary)]">
                   {title}
                 </Drawer.Title>
                 {description && (
-                  <Drawer.Description className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+                  <Drawer.Description className="mt-0.5 type-body text-[var(--text-secondary)]">
                     {description}
                   </Drawer.Description>
                 )}
@@ -87,15 +87,15 @@ export function SheetModal({
           onPointerDownOutside={(e) => {
             if (preventClose) e.preventDefault();
           }}
-          className="glass-surface dialog-content fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[92vw] max-w-[480px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[var(--radius-xl)] border border-[var(--border-glass)] bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-float)] outline-none"
+          className="dialog-content fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[92vw] max-w-[480px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[var(--radius-xl)] border border-[var(--border-glass)] bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-float)] outline-none"
         >
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <Dialog.Title className="text-[18px] font-semibold text-[var(--text-primary)]">
+              <Dialog.Title className="type-section font-semibold text-[var(--text-primary)]">
                 {title}
               </Dialog.Title>
               {description && (
-                <Dialog.Description className="mt-1 text-[13px] text-[var(--text-secondary)]">
+                <Dialog.Description className="mt-1 type-body text-[var(--text-secondary)]">
                   {description}
                 </Dialog.Description>
               )}

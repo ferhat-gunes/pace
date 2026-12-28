@@ -65,7 +65,7 @@ export function GroupNewPage() {
         <IconButton label="Geri dön" onClick={() => void navigate({ to: '/social' })}>
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </IconButton>
-        <h1 className="text-[20px] font-bold text-[var(--text-primary)]">Yeni Grup Oluştur</h1>
+        <h1 className="type-title font-bold text-[var(--text-primary)]">Yeni Grup Oluştur</h1>
       </div>
 
       <form onSubmit={onSubmit} noValidate>

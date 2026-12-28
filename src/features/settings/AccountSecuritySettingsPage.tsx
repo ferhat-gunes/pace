@@ -213,12 +213,14 @@ export function AccountSecuritySettingsPage() {
 
       <form onSubmit={handleProfileSubmit}>
         <SurfaceCard padding="lg" className="flex flex-col gap-4">
-          <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Kimlik Bilgileri</h2>
+          <h2 className="type-section font-semibold text-[var(--text-primary)]">
+            Kimlik Bilgileri
+          </h2>
 
           <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2.5">
-            <div className="text-[12px] font-semibold text-[var(--text-secondary)]">E-posta</div>
-            <div className="text-[14px] font-medium text-[var(--text-primary)]">{user.email}</div>
-            <div className="text-[11px] text-[var(--text-muted)]">
+            <div className="type-caption font-semibold text-[var(--text-secondary)]">E-posta</div>
+            <div className="type-label font-medium text-[var(--text-primary)]">{user.email}</div>
+            <div className="type-caption text-[var(--text-muted)]">
               Varsayılan giriş yöntemi: 6 haneli e-posta kodu
             </div>
           </div>
@@ -252,10 +254,10 @@ export function AccountSecuritySettingsPage() {
 
       <form onSubmit={handlePasswordSubmit}>
         <SurfaceCard padding="lg" className="flex flex-col gap-3.5">
-          <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+          <h2 className="type-section font-semibold text-[var(--text-primary)]">
             {user.hasPassword ? 'Yedek Şifreyi Güncelle' : 'İsteğe Bağlı Şifre Belirle'}
           </h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">
+          <p className="type-body text-[var(--text-secondary)]">
             Varsayılan olarak e-postana gelen 6 haneli kod ile giriş yaparsın. İstersen yedek olarak
             şifre belirleyebilir veya güncelleyebilirsin.
           </p>
@@ -323,8 +325,8 @@ export function AccountSecuritySettingsPage() {
       </form>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Aktif Oturumlar</h2>
-        <p className="text-[13px] text-[var(--text-secondary)]">
+        <h2 className="type-section font-semibold text-[var(--text-primary)]">Aktif Oturumlar</h2>
+        <p className="type-body text-[var(--text-secondary)]">
           Diğer tarayıcı ve cihazlardaki tüm oturumları kapatır. Bu cihazdaki oturumun da sonlanır.
         </p>
         <Button
@@ -338,10 +340,10 @@ export function AccountSecuritySettingsPage() {
       </SurfaceCard>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3.5 border-[var(--status-danger)]">
-        <h2 className="text-[15px] font-semibold text-[var(--status-danger-text)]">
+        <h2 className="type-section font-semibold text-[var(--status-danger-text)]">
           Hesabı Kalıcı Olarak Sil
         </h2>
-        <p className="text-[13px] text-[var(--text-secondary)]">
+        <p className="type-body text-[var(--text-secondary)]">
           Hesabın, tüm alışkanlıkların ve grup verilerin kalıcı olarak silinir.
         </p>
 

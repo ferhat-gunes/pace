@@ -17,9 +17,9 @@ export const Varyantlar: StoryObj<typeof Button> = {
       </Button>
       <Button variant="coral">
         <Plus className="h-4 w-4" aria-hidden="true" />
-        <span>Mercan CTA</span>
+        <span>Sarı CTA</span>
       </Button>
-      <Button variant="secondary">İkincil Cam</Button>
+      <Button variant="secondary">İkincil</Button>
       <Button variant="ghost">Hayalet</Button>
       <Button variant="danger">
         <Trash2 className="h-4 w-4" aria-hidden="true" />

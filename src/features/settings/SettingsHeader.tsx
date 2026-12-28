@@ -31,7 +31,7 @@ export function SettingsHeader({
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </IconButton>
       </div>
-      <h1 className="text-[22px] font-bold tracking-tight text-[var(--text-primary)]">{title}</h1>
+      <h1 className="type-title font-bold tracking-tight text-[var(--text-primary)]">{title}</h1>
     </div>
   );
 }

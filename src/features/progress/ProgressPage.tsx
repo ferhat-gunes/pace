@@ -38,9 +38,7 @@ export function ProgressPage() {
   if (habits.length === 0) {
     return (
       <div className="flex flex-col gap-5">
-        <h1 className="text-[24px] font-bold tracking-tight text-[var(--text-primary)]">
-          İlerleme
-        </h1>
+        <h1 className="type-title font-bold tracking-tight text-[var(--text-primary)]">İlerleme</h1>
         <EmptyState
           icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
           title="Henüz istatistik yok"
@@ -58,9 +56,7 @@ export function ProgressPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[24px] font-bold tracking-tight text-[var(--text-primary)]">
-          İlerleme
-        </h1>
+        <h1 className="type-title font-bold tracking-tight text-[var(--text-primary)]">İlerleme</h1>
 
         <SegmentedControl
           ariaLabel="İstatistik dönemi"
@@ -89,17 +85,17 @@ export function ProgressPage() {
       </div>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Tamamlanma Trendi</h2>
+        <h2 className="type-section font-semibold text-[var(--text-primary)]">Tamamlanma Trendi</h2>
         <TrendAreaChart points={stats.trendPoints} />
       </SurfaceCard>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Takvim Yoğunluğu</h2>
+        <h2 className="type-section font-semibold text-[var(--text-primary)]">Takvim Yoğunluğu</h2>
         <CalendarHeatmap days={stats.heatmapDays} />
       </SurfaceCard>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+        <h2 className="type-section font-semibold text-[var(--text-primary)]">
           Alışkanlık Kırılımı
         </h2>
         <div className="stagger-list flex flex-col gap-3">
@@ -110,15 +106,15 @@ export function ProgressPage() {
               params={{ habitId: item.habitId }}
               className="flex flex-col gap-1.5 rounded-[var(--radius-md)] p-2 transition-colors hover:bg-[var(--surface-subtle)]"
             >
-              <div className="flex items-center justify-between text-[13px]">
+              <div className="flex items-center justify-between type-label">
                 <span className="font-semibold text-[var(--text-primary)]">{item.name}</span>
                 <span className="font-mono-num text-[var(--text-secondary)]">
                   %{item.rate} · {item.currentStreak}g seri
                 </span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+              <div className="h-1.5 w-full overflow-hidden rounded-none border border-[var(--border-control)] bg-[var(--progress-empty)]">
                 <div
-                  className="h-full w-full origin-left rounded-full bg-[var(--accent-primary)] transition-transform duration-300"
+                  className="h-full w-full origin-left rounded-none bg-[var(--progress-fill)] transition-transform duration-300"
                   style={{
                     transform: `scaleX(${Math.max(0, Math.min(1, item.rate / 100))})`,
                     transitionTimingFunction: 'var(--ease-out)',

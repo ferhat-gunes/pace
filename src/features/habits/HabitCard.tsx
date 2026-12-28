@@ -67,19 +67,21 @@ export function HabitCard({
     <SurfaceCard
       padding="md"
       className={`hover-lift flex flex-col gap-3 transition-colors ${
-        isExceeded
-          ? 'border-[var(--status-danger)]'
-          : isDone
-            ? 'border-[var(--accent-primary)]/40'
-            : ''
+        isExceeded ? 'border-[var(--status-danger)]' : isDone ? 'border-[var(--brand-text)]' : ''
       }`}
     >
       <div className="flex items-center justify-between gap-3">
         <Link to="/habits/$habitId" params={{ habitId: habit.id }} className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
+            <h3 className="truncate type-section font-semibold text-[var(--text-primary)]">
               {habit.name}
             </h3>
+            {isDone && (
+              <span className="inline-flex items-center gap-1 type-caption font-semibold text-[var(--brand-text)]">
+                <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+                Tamam
+              </span>
+            )}
             {habit.groupId && (
               <Users
                 className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]"
@@ -88,7 +90,7 @@ export function HabitCard({
               />
             )}
           </div>
-          <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">{scheduleMeta}</p>
+          <p className="mt-0.5 type-caption text-[var(--text-secondary)]">{scheduleMeta}</p>
         </Link>
 
         {habit.tracking === 'check' ? (
@@ -101,8 +103,8 @@ export function HabitCard({
               justCompleted ? 'check-pop' : ''
             } ${
               isDone
-                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--on-accent-primary)]'
-                : 'border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--text-muted)] hover:border-[var(--accent-primary)]'
+                ? 'border-[var(--cta-border)] bg-[var(--cta-fill)] text-[var(--cta-text)]'
+                : 'border-[var(--border-control)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--brand-text)]'
             }`}
           >
             {justCompleted && (
@@ -117,8 +119,8 @@ export function HabitCard({
               fill="none"
               stroke="currentColor"
               strokeWidth={2.25}
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              strokeLinecap="square"
+              strokeLinejoin="miter"
               aria-hidden="true"
             >
               <path
@@ -126,7 +128,7 @@ export function HabitCard({
                 strokeDasharray={24}
                 strokeDashoffset={isDone ? 0 : 24}
                 style={{
-                  opacity: isDone ? 1 : 0.3,
+                  opacity: isDone ? 1 : 1,
                   transition:
                     'stroke-dashoffset 200ms var(--ease-out), opacity 150ms var(--ease-out)',
                 }}
@@ -146,14 +148,14 @@ export function HabitCard({
 
       {habit.tracking === 'quantity' && (
         <div className="flex flex-col gap-2">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+          <div className="h-1.5 w-full overflow-hidden rounded-none border border-[var(--border-control)] bg-[var(--progress-empty)]">
             <div
-              className={`h-full w-full origin-left rounded-full ${
+              className={`h-full w-full origin-left rounded-none ${
                 isExceeded
                   ? 'bg-[var(--status-danger)]'
                   : resolved.progressRatio >= 1
-                    ? 'progress-shimmer bg-[var(--accent-primary)]'
-                    : 'bg-[var(--accent-primary)]'
+                    ? 'progress-shimmer bg-[var(--progress-fill)]'
+                    : 'bg-[var(--progress-fill)]'
               }`}
               style={{
                 transform: `scaleX(${Math.max(0, Math.min(1, resolved.progressRatio))})`,
@@ -162,10 +164,11 @@ export function HabitCard({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 type-caption">
             <span className="font-mono-num text-[var(--text-secondary)]">
               {formatNumberTr(resolved.value)} / {formatNumberTr(resolved.target)}
-              {habit.unit ? ` ${habit.unit}` : ''}
+              {habit.unit ? ` ${habit.unit}` : ''} · %
+              {Math.round(Math.max(0, Math.min(1, resolved.progressRatio)) * 100)}
             </span>
 
             <div className="flex items-center gap-2">
@@ -175,7 +178,7 @@ export function HabitCard({
                   Limit aşıldı
                 </span>
               ) : resolved.extra > 0 ? (
-                <span className="rounded-[var(--radius-pill)] bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono-num font-semibold text-[var(--accent-primary)]">
+                <span className="rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-2 py-0.5 font-mono-num font-semibold text-[var(--on-accent-primary)]">
                   +{formatNumberTr(resolved.extra)} ekstra
                 </span>
               ) : resolved.biriken > 0 ? (
@@ -197,7 +200,7 @@ export function HabitCard({
                 <button
                   type="button"
                   onClick={() => onLog(habit.id, resolved.target)}
-                  className="pressable inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--border-control)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:border-[var(--accent-primary)] cursor-pointer"
+                  className="pressable inline-flex min-h-[var(--control-h)] items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--border-control)] bg-[var(--surface-subtle)] px-2.5 py-1 type-caption font-semibold text-[var(--text-primary)] hover:border-[var(--brand-text)] cursor-pointer"
                 >
                   <Check className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
                   <span>Tamamla ({formatNumberTr(resolved.target)})</span>
@@ -208,7 +211,7 @@ export function HabitCard({
                 <button
                   type="button"
                   onClick={() => onLog(habit.id, 0)}
-                  className="pressable inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--border-control)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:border-[var(--accent-primary)] cursor-pointer"
+                  className="pressable inline-flex min-h-[var(--control-h)] items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--border-control)] bg-[var(--surface-subtle)] px-2.5 py-1 type-caption font-semibold text-[var(--text-primary)] hover:border-[var(--brand-text)] cursor-pointer"
                 >
                   <Check className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
                   <span>Bugün temiz (0)</span>

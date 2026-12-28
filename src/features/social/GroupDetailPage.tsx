@@ -147,10 +147,8 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </IconButton>
           <div>
-            <h1 className="text-[20px] font-bold text-[var(--text-primary)]">
-              {detail.group.name}
-            </h1>
-            <p className="text-[12px] text-[var(--text-secondary)]">
+            <h1 className="type-title font-bold text-[var(--text-primary)]">{detail.group.name}</h1>
+            <p className="type-caption text-[var(--text-secondary)]">
               {detail.members.length} üye · {detail.habits.length} ortak alışkanlık
             </p>
           </div>
@@ -166,7 +164,7 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
       </div>
 
       <div className="flex items-center justify-between">
-        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+        <h2 className="type-section font-semibold text-[var(--text-primary)]">
           Ortak Alışkanlıklar (Bugün)
         </h2>
         <Link to="/habits/new" search={{ groupId }}>
@@ -179,7 +177,7 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
 
       {detail.habits.length === 0 ? (
         <SurfaceCard padding="md">
-          <p className="text-[13px] text-[var(--text-secondary)]">
+          <p className="type-body text-[var(--text-secondary)]">
             Bu grupta henüz ortak alışkanlık yok. İlk alışkanlığı ekleyebilirsin.
           </p>
         </SurfaceCard>
@@ -197,10 +195,10 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
                 className="flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <div className="truncate text-[14px] font-semibold text-[var(--text-primary)]">
+                  <div className="truncate type-label font-semibold text-[var(--text-primary)]">
                     {h.name}
                   </div>
-                  <div className="text-[12px] text-[var(--text-secondary)]">
+                  <div className="type-caption text-[var(--text-secondary)]">
                     {h.tracking === 'quantity' ? `${h.target} ${h.unit}` : 'Günlük'}
                   </div>
                 </div>
@@ -233,11 +231,11 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
       )}
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+        <h2 className="type-section font-semibold text-[var(--text-primary)]">
           Haftalık Grup Matrisi
         </h2>
         <section aria-label="Haftalık grup tamamlama tablosu" className="overflow-x-auto">
-          <table className="w-full min-w-[460px] border-collapse text-[13px]">
+          <table className="w-full min-w-[460px] border-collapse type-label">
             <thead>
               <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
                 <th className="py-2 text-left font-medium">Üye</th>
@@ -254,7 +252,7 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
                 const isMe = m.userId === user?.id;
                 const totalHabits = detail.habits.length;
                 return (
-                  <tr key={m.userId} className={isMe ? 'bg-[var(--accent-primary-soft)]/30' : ''}>
+                  <tr key={m.userId} className={isMe ? 'bg-[var(--brand-subtle)]' : ''}>
                     <td className="py-2.5 pr-2 font-semibold text-[var(--text-primary)]">
                       {isMe ? 'Ben' : `@${m.username ?? 'üye'}`}
                     </td>
@@ -270,11 +268,11 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
                       return (
                         <td key={d} className="py-2.5 text-center">
                           <span
-                            className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 font-mono-num text-[11px] font-semibold ${
+                            className={`inline-flex h-6 min-w-6 items-center justify-center rounded-none px-1 font-mono-num type-caption font-semibold ${
                               allDone
                                 ? 'bg-[var(--accent-primary)] text-[var(--on-accent-primary)]'
                                 : partial
-                                  ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                                  ? 'bg-[var(--accent-primary)] text-[var(--on-accent-primary)]'
                                   : 'bg-[var(--surface-subtle)] text-[var(--text-muted)]'
                             }`}
                           >
@@ -326,7 +324,7 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
         description="Bağlantı 7 gün boyunca geçerlidir."
       >
         <div className="flex flex-col gap-3">
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-mono-num text-[12px] break-all">
+          <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 font-mono-num type-caption break-all">
             {inviteUrl}
           </div>
           <Button
@@ -380,14 +378,14 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
 
           {detail.myRole === 'owner' && detail.members.length > 1 && (
             <div className="flex flex-col gap-2">
-              <span className="text-[13px] font-semibold text-[var(--text-secondary)]">
+              <span className="type-label font-semibold text-[var(--text-secondary)]">
                 Üye Yönetimi
               </span>
               {detail.members
                 .filter((m) => m.userId !== user?.id)
                 .map((m) => (
                   <div key={m.userId} className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                    <span className="type-label font-medium text-[var(--text-primary)]">
                       @{m.username ?? 'üye'}
                     </span>
                     <div className="flex gap-1.5">
@@ -424,7 +422,7 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
           )}
 
           {detail.myRole === 'owner' && detail.members.length > 1 ? (
-            <p className="text-[14px] text-[var(--text-secondary)]">
+            <p className="type-body text-[var(--text-secondary)]">
               Gruptan ayrılmadan önce sahipliği başka bir üyeye devret.
             </p>
           ) : (

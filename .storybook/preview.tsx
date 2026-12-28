@@ -36,16 +36,14 @@ const preview: Preview = {
 
       useEffect(() => {
         document.documentElement.dataset.theme = theme;
+        document.body.style.backgroundColor = 'var(--bg-canvas)';
+        document.body.style.color = 'var(--text-primary)';
       }, [theme]);
 
       return (
         <div
           data-theme={theme}
-          className="min-h-[260px] rounded-[var(--radius-xl)] p-6 text-[var(--text-primary)]"
-          style={{
-            backgroundColor: 'var(--bg-canvas)',
-            backgroundImage: 'var(--ambient-glow)',
-          }}
+          className="min-h-[260px] rounded-none border border-[var(--border-control)] bg-[var(--bg-canvas)] p-6 text-[var(--text-primary)]"
         >
           <Story />
         </div>

@@ -154,7 +154,7 @@ export function AuthPage() {
         <IconButton label="Geri dön" onClick={() => void navigate({ to: '/' })}>
           <ArrowLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </IconButton>
-        <h1 className="text-[20px] font-bold text-[var(--text-primary)]">
+        <h1 className="type-title font-bold text-[var(--text-primary)]">
           {mode === 'otp' ? 'E-posta ile Giriş / Kayıt' : 'Şifre ile Giriş'}
         </h1>
       </div>
@@ -207,7 +207,7 @@ export function AuthPage() {
         ) : (
           <form onSubmit={handleVerifyOtp} noValidate>
             <SurfaceCard padding="lg" className="flex flex-col gap-4">
-              <p className="text-[13px] text-[var(--text-secondary)]">
+              <p className="type-body text-[var(--text-secondary)]">
                 <strong>{email}</strong> adresine gönderilen 6 haneli kodu gir. Gelmediyse spam
                 klasörünü kontrol et.
               </p>
@@ -225,7 +225,7 @@ export function AuthPage() {
                 placeholder="123456"
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                className="font-mono-num text-center text-[18px] tracking-[0.25em]"
+                className="font-mono-num text-center type-section tracking-[0.25em]"
               />
               <Button type="submit" size="lg" loading={busy}>
                 <LogIn className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -278,14 +278,13 @@ export function AuthPage() {
                 {...loginForm.register('password')}
                 className="pr-12"
               />
-              <button
-                type="button"
-                aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+              <IconButton
+                label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-2 top-[31px] flex h-[40px] w-[40px] items-center justify-center text-[var(--text-muted)] cursor-pointer"
+                className="absolute right-1 top-[25px]"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+              </IconButton>
             </div>
             <Button type="submit" size="lg" loading={loginForm.formState.isSubmitting}>
               <LogIn className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

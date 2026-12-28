@@ -65,15 +65,15 @@ export function UserProfilePage({ username }: { username: string }) {
         <IconButton label="Geri dön" onClick={() => void navigate({ to: '/social' })}>
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </IconButton>
-        <h1 className="text-[20px] font-bold text-[var(--text-primary)]">@{profile.username}</h1>
+        <h1 className="type-title font-bold text-[var(--text-primary)]">@{profile.username}</h1>
       </div>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-4">
         <div>
-          <div className="text-[18px] font-bold text-[var(--text-primary)]">
+          <div className="type-section font-bold text-[var(--text-primary)]">
             {profile.displayName || `@${profile.username}`}
           </div>
-          <div className="text-[13px] text-[var(--text-secondary)]">@{profile.username}</div>
+          <div className="type-label text-[var(--text-secondary)]">@{profile.username}</div>
         </div>
 
         {profile.isPrivate ? (

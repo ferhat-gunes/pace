@@ -47,7 +47,7 @@ export function InlineBanner({ tone = 'info', children, action, role }: InlineBa
   return (
     <div
       role={role}
-      className={`tab-enter flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border px-4 py-3 text-[13px] text-[var(--text-primary)] ${border} ${bg}`}
+      className={`tab-enter flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border px-4 py-3 type-body text-[var(--text-primary)] ${border} ${bg}`}
     >
       <div className="flex items-start gap-2.5">
         <ToneIcon className={`mt-0.5 h-4 w-4 shrink-0 ${iconColor}`} aria-hidden="true" />
@@ -67,7 +67,7 @@ export function SyncStatusDot({
 
   if (state === 'offline') {
     return (
-      <output className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--status-warning)]">
+      <output className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--surface-subtle)] px-2.5 py-1 type-caption font-semibold text-[var(--status-warning)]">
         <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
         <span>Çevrimdışı</span>
       </output>
@@ -75,12 +75,11 @@ export function SyncStatusDot({
   }
 
   const label = state === 'syncing' ? 'Eşitleniyor' : 'Eşitleme hatası';
-  const dotColor =
-    state === 'syncing' ? 'bg-[var(--accent-primary)] animate-pulse' : 'bg-[var(--status-danger)]';
+  const dotColor = state === 'syncing' ? 'bg-[var(--accent-primary)]' : 'bg-[var(--status-danger)]';
 
   return (
-    <output className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">
-      <span className={`h-2 w-2 rounded-full ${dotColor}`} aria-hidden="true" />
+    <output className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--surface-subtle)] px-2.5 py-1 type-caption font-semibold text-[var(--text-secondary)]">
+      <span className={`h-2 w-2 rounded-none ${dotColor}`} aria-hidden="true" />
       <span>{label}</span>
     </output>
   );
@@ -99,8 +98,8 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
       <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--surface-subtle)] text-[var(--text-secondary)]">
         {icon}
       </div>
-      <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{title}</h2>
-      <p className="mt-1 max-w-[320px] text-[13px] text-[var(--text-secondary)]">{description}</p>
+      <h2 className="type-section font-semibold text-[var(--text-primary)]">{title}</h2>
+      <p className="mt-1 max-w-[320px] type-body text-[var(--text-secondary)]">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </SurfaceCard>
   );
@@ -135,8 +134,8 @@ export function ErrorState({
       className="flex flex-col items-center border-[var(--status-danger)] py-8 text-center"
     >
       <AlertTriangle className="mb-2 h-6 w-6 text-[var(--status-danger)]" aria-hidden="true" />
-      <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{title}</h2>
-      <p className="mt-1 max-w-[340px] text-[13px] text-[var(--text-secondary)]">{message}</p>
+      <h2 className="type-section font-semibold text-[var(--text-primary)]">{title}</h2>
+      <p className="mt-1 max-w-[340px] type-body text-[var(--text-secondary)]">{message}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />

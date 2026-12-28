@@ -13,20 +13,24 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--accent-primary)] text-[var(--on-accent-primary)] hover:bg-[var(--accent-primary-hover)] border border-transparent',
+    'bg-[var(--cta-fill)] text-[var(--cta-text)] border border-[var(--cta-border)] hover:bg-[var(--brand-subtle)] hover:text-[var(--brand-text)] hover:border-[var(--brand-text)] active:bg-[var(--brand-subtle)] active:text-[var(--brand-text)]',
   coral:
-    'bg-[var(--accent-streak)] text-[var(--on-accent-streak)] hover:bg-[var(--accent-streak-hover)] border border-transparent',
+    'bg-[var(--cta-fill)] text-[var(--cta-text)] border border-[var(--cta-border)] hover:bg-[var(--brand-subtle)] hover:text-[var(--brand-text)] hover:border-[var(--brand-text)] active:bg-[var(--brand-subtle)] active:text-[var(--brand-text)]',
   secondary:
-    'bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-control)] hover:border-[var(--border-strong)]',
+    'bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-control)] hover:border-[var(--brand-text)] hover:bg-[var(--brand-subtle)] active:bg-[var(--brand-subtle)]',
   ghost:
-    'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] border border-transparent',
-  danger: 'bg-[var(--status-danger)] text-white border border-transparent hover:opacity-90',
+    'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--brand-subtle)] hover:text-[var(--text-primary)] active:bg-[var(--brand-subtle)] border border-transparent',
+  danger:
+    'bg-[var(--status-danger)] text-[var(--on-status-danger)] border border-transparent hover:bg-[var(--surface-card)] hover:text-[var(--status-danger)] hover:border-[var(--status-danger)] active:bg-[var(--surface-card)]',
 };
 
+const DISABLED_CLASSES =
+  'disabled:pointer-events-none disabled:bg-[var(--bg-surface)] disabled:text-[var(--text-secondary)] disabled:border-[var(--border-control)] disabled:hover:bg-[var(--bg-surface)] disabled:hover:text-[var(--text-secondary)]';
+
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'min-h-[40px] px-3.5 text-[13px] rounded-[var(--radius-pill)] gap-1.5',
-  md: 'min-h-[44px] px-5 text-[14px] rounded-[var(--radius-pill)] gap-2',
-  lg: 'min-h-[50px] px-6 text-[15px] rounded-[var(--radius-pill)] gap-2',
+  sm: 'type-body min-h-[var(--control-h)] px-3.5 rounded-[var(--radius-pill)] gap-1.5',
+  md: 'type-body min-h-[var(--control-h)] px-5 rounded-[var(--radius-pill)] gap-2',
+  lg: 'type-body min-h-[var(--control-h)] px-6 rounded-none gap-2',
 };
 
 export function buttonClasses(
@@ -34,11 +38,11 @@ export function buttonClasses(
   size: ButtonSize = 'md',
   className = '',
 ) {
-  return `pressable inline-flex items-center justify-center font-semibold cursor-pointer select-none disabled:opacity-48 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`;
+  return `pressable inline-flex items-center justify-center font-semibold cursor-pointer select-none ${DISABLED_CLASSES} ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`;
 }
 
 export function iconButtonClasses(variant: ButtonVariant = 'ghost', className = '') {
-  return `pressable inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[var(--radius-pill)] cursor-pointer select-none disabled:opacity-48 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${className}`;
+  return `pressable inline-flex h-[var(--control-h)] w-[var(--control-h)] shrink-0 items-center justify-center rounded-[var(--radius-pill)] cursor-pointer select-none ${DISABLED_CLASSES} ${VARIANT_CLASSES[variant]} ${className}`;
 }
 
 export function Button({

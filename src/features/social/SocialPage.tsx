@@ -142,10 +142,10 @@ export function SocialPage() {
     <div className="mx-auto flex max-w-[720px] flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[24px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          <h1 className="type-title font-bold tracking-[-0.02em] text-[var(--text-primary)]">
             Sosyal
           </h1>
-          <p className="text-[14px] text-[var(--text-secondary)]">Ortak gruplar ve arkadaşlıklar</p>
+          <p className="type-body text-[var(--text-secondary)]">Ortak gruplar ve arkadaşlıklar</p>
         </div>
         {tab === 'groups' && (
           <Link to="/social/groups/new">
@@ -197,10 +197,10 @@ export function SocialPage() {
                   className="flex items-center justify-between gap-3 transition-colors hover:bg-[var(--surface-subtle)]"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
+                    <div className="truncate type-body font-semibold text-[var(--text-primary)]">
                       {g.name}
                     </div>
-                    <div className="text-[12px] text-[var(--text-secondary)]">
+                    <div className="type-caption text-[var(--text-secondary)]">
                       {g.memberCount} üye · {g.myRole === 'owner' ? 'Yönetici' : 'Üye'}
                     </div>
                   </div>
@@ -256,11 +256,11 @@ export function SocialPage() {
                     }
                     className="text-left cursor-pointer"
                   >
-                    <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                    <div className="type-label font-semibold text-[var(--text-primary)]">
                       @{u.username}
                     </div>
                     {u.displayName && (
-                      <div className="text-[12px] text-[var(--text-muted)]">{u.displayName}</div>
+                      <div className="type-caption text-[var(--text-muted)]">{u.displayName}</div>
                     )}
                   </button>
                   <Button
@@ -287,12 +287,12 @@ export function SocialPage() {
 
           {incoming.length > 0 && (
             <SurfaceCard padding="md" className="flex flex-col gap-2">
-              <h2 className="text-[13px] font-semibold text-[var(--text-secondary)]">
+              <h2 className="type-section font-semibold text-[var(--text-secondary)]">
                 Gelen İstekler ({incoming.length})
               </h2>
               {incoming.map((req) => (
                 <div key={req.requestId} className="flex items-center justify-between py-1.5">
-                  <span className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  <span className="type-label font-semibold text-[var(--text-primary)]">
                     @{req.username ?? 'kullanıcı'}
                   </span>
                   <div className="flex gap-1.5">
@@ -356,11 +356,11 @@ export function SocialPage() {
                   className="flex items-center justify-between px-3 py-3 hover:bg-[var(--surface-subtle)] rounded-[var(--radius-md)]"
                 >
                   <div>
-                    <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                    <div className="type-label font-semibold text-[var(--text-primary)]">
                       @{f.username ?? 'kullanıcı'}
                     </div>
                     {f.displayName && (
-                      <div className="text-[12px] text-[var(--text-muted)]">{f.displayName}</div>
+                      <div className="type-caption text-[var(--text-muted)]">{f.displayName}</div>
                     )}
                   </div>
                 </Link>

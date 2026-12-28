@@ -20,7 +20,7 @@ export const Alanlar: StoryObj = {
         />
         <Textarea label="Kısa Açıklama" placeholder="İsteğe bağlı not..." />
         <div className="flex items-center justify-between">
-          <span className="text-[13px] font-semibold">Su Bardakları</span>
+          <span className="type-label font-semibold">Su Bardakları</span>
           <NumericStepper label="Su" value={qty} min={0} max={12} unit="brd" onChange={setQty} />
         </div>
       </div>

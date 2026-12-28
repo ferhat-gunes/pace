@@ -238,7 +238,7 @@ export function NotificationSettingsPage() {
         </InlineBanner>
       ) : (
         <SurfaceCard padding="md" className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-[13px] text-[var(--text-secondary)]">
+          <div className="type-label text-[var(--text-secondary)]">
             {subscribedOnDevice
               ? 'Bu cihazda push bildirimleri açık.'
               : 'Bu cihazda push bildirimleri kapalı.'}
@@ -271,10 +271,10 @@ export function NotificationSettingsPage() {
         <SurfaceCard padding="lg" className="flex flex-col gap-4">
           <div className="flex min-h-[44px] items-center justify-between gap-3">
             <label htmlFor="daily-reminder-switch" className="flex-1 cursor-pointer">
-              <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+              <div className="type-label font-semibold text-[var(--text-primary)]">
                 Günlük Hatırlatma
               </div>
-              <div id="daily-reminder-desc" className="text-[12px] text-[var(--text-secondary)]">
+              <div id="daily-reminder-desc" className="type-caption text-[var(--text-secondary)]">
                 Tamamlanmamış alışkanlıklar için sakin bildirim
               </div>
             </label>
@@ -283,9 +283,9 @@ export function NotificationSettingsPage() {
               aria-describedby="daily-reminder-desc"
               checked={dailyEnabled}
               onCheckedChange={setDailyEnabled}
-              className="relative h-7 w-12 shrink-0 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface-subtle)] transition-colors data-[state=checked]:border-[var(--accent-primary)] data-[state=checked]:bg-[var(--accent-primary)] cursor-pointer"
+              className="relative h-7 w-12 shrink-0 rounded-none border-2 border-[var(--border-strong)] bg-[var(--surface-subtle)] transition-colors data-[state=checked]:border-[var(--accent-primary)] data-[state=checked]:bg-[var(--accent-primary)] cursor-pointer"
             >
-              <SwitchPrimitive.Thumb className="block h-5 w-5 translate-x-0.5 rounded-full bg-[var(--text-primary)] transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-[var(--on-accent-primary)]" />
+              <SwitchPrimitive.Thumb className="block h-5 w-5 translate-x-0.5 rounded-none bg-[var(--text-primary)] transition-transform data-[state=checked]:translate-x-5 data-[state=checked]:bg-[var(--on-accent-primary)]" />
             </SwitchPrimitive.Root>
           </div>
 
@@ -312,7 +312,7 @@ export function NotificationSettingsPage() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-[12px] text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 type-caption text-[var(--text-secondary)]">
             <span>Saat dilimi: {savedTz}</span>
             {savedTz !== browserTz && (
               <Button

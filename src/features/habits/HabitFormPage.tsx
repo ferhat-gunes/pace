@@ -233,7 +233,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
         >
           <ArrowLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </IconButton>
-        <h1 className="text-[20px] font-bold text-[var(--text-primary)]">
+        <h1 className="type-title font-bold text-[var(--text-primary)]">
           {isEdit ? 'Alışkanlığı Düzenle' : 'Yeni Alışkanlık'}
         </h1>
       </div>
@@ -267,7 +267,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
           />
 
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold text-[var(--text-primary)]">Takip Türü</span>
+            <span className="type-label font-semibold text-[var(--text-primary)]">Takip Türü</span>
             <SegmentedControl
               ariaLabel="Takip türü"
               fullWidth
@@ -293,7 +293,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
           {tracking === 'quantity' && (
             <div className="flex flex-col gap-4 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
               <div className="flex flex-col gap-2">
-                <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                <span className="type-label font-semibold text-[var(--text-primary)]">
                   Hedef Tipi
                 </span>
                 <SegmentedControl
@@ -350,7 +350,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
               </div>
 
               <div className="flex flex-col gap-2">
-                <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                <span className="type-label font-semibold text-[var(--text-primary)]">
                   Hedef İlerlemesi
                 </span>
                 <SegmentedControl<'fixed' | 'progressive'>
@@ -401,7 +401,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
                       }}
                     />
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                      <span className="type-label font-semibold text-[var(--text-primary)]">
                         Artış Sıklığı
                       </span>
                       <SegmentedControl<'daily' | 'weekly'>
@@ -471,7 +471,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
                   </div>
 
                   {previewItems.length > 0 && (
-                    <p className="rounded-[var(--radius-sm)] bg-[var(--accent-primary-soft)] px-3 py-2 font-mono-num text-[12px] font-semibold text-[var(--accent-primary)]">
+                    <p className="rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3 py-2 font-mono-num type-caption font-semibold text-[var(--on-accent-primary)]">
                       {previewItems
                         .map(
                           (item) =>
@@ -482,12 +482,15 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
                   )}
 
                   {showUncappedWarning && (
-                    <p className="text-[12px] text-[var(--text-secondary)]">
+                    <p className="type-caption text-[var(--text-secondary)]">
                       İpucu: Hedef 80 üstüne çıkıyor; sürdürülebilirlik için üst sınır koyabilirsin.
                     </p>
                   )}
                   {form.formState.errors.progression?.message && (
-                    <p role="alert" className="text-[12px] font-medium text-[var(--status-danger)]">
+                    <p
+                      role="alert"
+                      className="type-caption font-medium text-[var(--status-danger)]"
+                    >
                       {form.formState.errors.progression.message}
                     </p>
                   )}
@@ -500,13 +503,13 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
                     type="checkbox"
                     checked={birikenEnabled}
                     onChange={(e) => form.setValue('birikenEnabled', e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[var(--accent-primary)]"
+                    className="mt-0.5 h-4 w-4 accent-[var(--brand-text)]"
                   />
                   <span className="flex flex-col gap-0.5">
-                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                    <span className="type-label font-semibold text-[var(--text-primary)]">
                       Biriken havuzunu aç
                     </span>
-                    <span className="text-[12px] text-[var(--text-secondary)]">
+                    <span className="type-caption text-[var(--text-secondary)]">
                       Eksik günler en fazla 2× günlük hedefe kadar birikir; sonraki günlerde fazla
                       yaparak kapatabilirsin.
                     </span>
@@ -517,7 +520,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
           )}
 
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold text-[var(--text-primary)]">Sıklık</span>
+            <span className="type-label font-semibold text-[var(--text-primary)]">Sıklık</span>
             <SegmentedControl
               ariaLabel="Alışkanlık sıklığı"
               fullWidth
@@ -556,7 +559,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
 
             {schedule.type === 'weekly_quota' && (
               <div className="mt-2 flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3.5 py-2.5">
-                <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+                <span className="type-label font-medium text-[var(--text-secondary)]">
                   Haftada kaç gün?
                 </span>
                 <NumericStepper
@@ -571,7 +574,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
               </div>
             )}
             {form.formState.errors.schedule?.message && (
-              <p role="alert" className="text-[12px] font-medium text-[var(--status-danger)]">
+              <p role="alert" className="type-caption font-medium text-[var(--status-danger)]">
                 {form.formState.errors.schedule.message}
               </p>
             )}
@@ -581,7 +584,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
-              className="flex w-full items-center justify-between py-1 text-[13px] font-semibold text-[var(--text-secondary)] cursor-pointer"
+              className="flex w-full items-center justify-between py-1 type-label font-semibold text-[var(--text-secondary)] cursor-pointer"
             >
               <span>Gelişmiş Seçenekler</span>
               <ChevronDown
@@ -605,7 +608,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
                   <div className="flex flex-col gap-1.5">
                     <label
                       htmlFor="habit-group-select"
-                      className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-primary)]"
+                      className="inline-flex items-center gap-1.5 type-label font-semibold text-[var(--text-primary)]"
                     >
                       <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                       <span>Ortak Grup (İsteğe bağlı)</span>
@@ -614,7 +617,7 @@ export function HabitFormPage({ editHabitId }: HabitFormPageProps) {
                       id="habit-group-select"
                       value={form.watch('groupId') ?? ''}
                       onChange={(e) => form.setValue('groupId', e.target.value || null)}
-                      className="h-[48px] w-full rounded-[var(--radius-md)] border border-[var(--border-control)] bg-[var(--surface-subtle)] px-3.5 text-[14px] text-[var(--text-primary)]"
+                      className="h-[var(--control-h)] w-full rounded-none border border-[var(--border-control)] bg-[var(--surface-subtle)] px-3.5 type-body text-[var(--text-primary)]"
                     >
                       <option value="">Kişisel alışkanlık</option>
                       {groups.map((g) => (

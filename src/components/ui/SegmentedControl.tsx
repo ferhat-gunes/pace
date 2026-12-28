@@ -71,12 +71,11 @@ export function SegmentedControl<T extends string>({
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 rounded-[calc(var(--radius-md)-4px)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] shadow-xs"
+          className="pointer-events-none absolute inset-y-0 left-0 rounded-none border border-[var(--accent-primary)] bg-[var(--accent-primary)]"
           style={{
             width: `${100 / options.length}%`,
             transform: `translateX(${activeIndex * 100}%)`,
             transition: 'transform 200ms var(--ease-out)',
-            willChange: 'transform',
           }}
         />
         {options.map((opt, idx) => {
@@ -93,9 +92,9 @@ export function SegmentedControl<T extends string>({
               aria-selected={!isRadio ? active : undefined}
               tabIndex={idx === activeIndex ? 0 : -1}
               onClick={() => onChange(opt.value)}
-              className={`relative z-10 min-h-[44px] truncate rounded-[calc(var(--radius-md)-4px)] px-1.5 text-[12px] font-semibold cursor-pointer transition-colors duration-150 sm:px-2.5 sm:text-[13px] ${
+              className={`type-label relative z-10 inline-flex min-h-[var(--control-h)] items-center justify-center truncate rounded-none px-1.5 font-semibold cursor-pointer transition-colors duration-150 sm:px-2.5 ${
                 active
-                  ? 'text-[var(--text-primary)]'
+                  ? 'text-[var(--on-accent-primary)] underline decoration-2 underline-offset-2'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -120,10 +119,10 @@ export function FilterChip({ label, selected, onClick }: FilterChipProps) {
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`pressable min-h-[38px] shrink-0 rounded-[var(--radius-pill)] border px-3.5 text-[13px] font-semibold cursor-pointer ${
+      className={`type-label pressable inline-flex min-h-[var(--control-h)] shrink-0 items-center rounded-[var(--radius-pill)] border px-3.5 font-semibold cursor-pointer ${
         selected
-          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
-          : 'border-[var(--border-control)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+          ? 'border-[var(--cta-border)] bg-[var(--cta-fill)] text-[var(--cta-text)] underline decoration-2 underline-offset-2'
+          : 'border-[var(--border-control)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--brand-text)] hover:bg-[var(--brand-subtle)]'
       }`}
     >
       {label}

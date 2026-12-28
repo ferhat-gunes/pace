@@ -16,10 +16,9 @@ export const Kartlar: StoryObj = {
         <StatTile label="Toplam" value={42} />
       </div>
       <SurfaceCard padding="lg">
-        <h3 className="text-[16px] font-semibold">Yarı Saydam Cam Kart</h3>
-        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-          Tüm kartlar arka plan gradyanını yumuşakça geçirir ve aynı kenarlık/gölge tokenlarını
-          kullanır.
+        <h3 className="type-section font-semibold">Yüzey Kartı</h3>
+        <p className="mt-1 type-body text-[var(--text-secondary)]">
+          Tüm kartlar aynı yüzey, kenarlık, yarıçap ve gölge tokenlarını kullanır.
         </p>
       </SurfaceCard>
     </div>

@@ -204,14 +204,14 @@ export function ProfilePage() {
       {user ? (
         <SurfaceCard padding="lg" className="flex flex-col gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary-soft)] text-[15px] font-bold text-[var(--accent-primary)]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] type-body font-bold text-[var(--on-accent-primary)]">
               {initials}
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-[16px] font-semibold text-[var(--text-primary)]">
+              <h2 className="truncate type-section font-semibold text-[var(--text-primary)]">
                 {user.displayName || (user.username ? `@${user.username}` : user.email)}
               </h2>
-              <p className="truncate text-[13px] text-[var(--text-secondary)]">{user.email}</p>
+              <p className="truncate type-body text-[var(--text-secondary)]">{user.email}</p>
             </div>
           </div>
 
@@ -220,7 +220,7 @@ export function ProfilePage() {
               <button
                 type="button"
                 onClick={() => void handleCopyUsername()}
-                className="pressable inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-control)] bg-[var(--surface-subtle)] px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer"
+                className="pressable inline-flex min-h-[var(--control-h)] items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-control)] bg-[var(--surface-subtle)] px-3 type-body font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer"
               >
                 <span>@{user.username}</span>
                 <Copy className="h-3.5 w-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
@@ -239,7 +239,7 @@ export function ProfilePage() {
 
           <Link
             to="/settings/data"
-            className="flex min-h-[44px] items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-[13px] transition-colors hover:border-[var(--border-control)]"
+            className="flex min-h-[44px] items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 type-label transition-colors hover:border-[var(--border-control)]"
           >
             <span className="truncate font-medium text-[var(--text-secondary)]">{syncLabel}</span>
             <ChevronRight
@@ -265,17 +265,19 @@ export function ProfilePage() {
       ) : (
         <SurfaceCard padding="lg" className="flex flex-col gap-3.5">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] text-[var(--on-accent-primary)]">
               <User className="h-6 w-6" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">Misafir Modu</h2>
-              <p className="text-[13px] text-[var(--text-secondary)]">
+              <h2 className="type-section font-semibold text-[var(--text-primary)]">
+                Misafir Modu
+              </h2>
+              <p className="type-body text-[var(--text-secondary)]">
                 Yalnızca bu cihazda saklanıyor · {activeCount} aktif alışkanlık
               </p>
             </div>
           </div>
-          <p className="text-[13px] text-[var(--text-secondary)]">
+          <p className="type-body text-[var(--text-secondary)]">
             Ücretsiz hesapla cihazlar arası eşitleme ve ortak alışkanlık gruplarını açabilirsin.
           </p>
           <div>
@@ -290,7 +292,7 @@ export function ProfilePage() {
         <div className="flex flex-col gap-2">
           <span
             id="pref-theme-label"
-            className="text-[14px] font-semibold text-[var(--text-primary)]"
+            className="type-label font-semibold text-[var(--text-primary)]"
           >
             Tema
           </span>
@@ -310,7 +312,7 @@ export function ProfilePage() {
         <div className="flex flex-col gap-2">
           <span
             id="pref-weekstart-label"
-            className="text-[14px] font-semibold text-[var(--text-primary)]"
+            className="type-label font-semibold text-[var(--text-primary)]"
           >
             Haftanın İlk Günü
           </span>
@@ -336,7 +338,7 @@ export function ProfilePage() {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="flex min-h-[56px] items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-[var(--surface-subtle)] first:rounded-t-[var(--radius-md)] last:rounded-b-[var(--radius-md)]"
+                  className="flex min-h-[56px] items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-[var(--surface-subtle)]  "
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <Icon
@@ -344,10 +346,10 @@ export function ProfilePage() {
                       aria-hidden="true"
                     />
                     <div className="min-w-0">
-                      <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                      <div className="type-label font-semibold text-[var(--text-primary)]">
                         {item.label}
                       </div>
-                      <div className="text-[12px] text-[var(--text-muted)]">{item.desc}</div>
+                      <div className="type-caption text-[var(--text-muted)]">{item.desc}</div>
                     </div>
                   </div>
                   <ChevronRight
@@ -368,10 +370,10 @@ export function ProfilePage() {
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  <div className="type-label font-semibold text-[var(--text-primary)]">
                     Veri ve Yedekleme
                   </div>
-                  <div className="text-[12px] text-[var(--text-muted)]">
+                  <div className="type-caption text-[var(--text-muted)]">
                     JSON dışa/içe aktar ve yerel verileri yönet
                   </div>
                 </div>
@@ -388,7 +390,7 @@ export function ProfilePage() {
       <SurfaceCard padding="md" className="flex flex-col gap-3">
         <a
           href="mailto:info@ferhatgunes.com.tr?subject=PACE%20Geri%20Bildirim"
-          className="flex min-h-[44px] items-center justify-between gap-3 rounded-[var(--radius-md)] px-2 py-1.5 text-[14px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
+          className="flex min-h-[44px] items-center justify-between gap-3 rounded-[var(--radius-md)] px-2 py-1.5 type-label font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
         >
           <span className="flex items-center gap-2.5">
             <Mail className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
@@ -397,7 +399,7 @@ export function ProfilePage() {
           <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
         </a>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-2 pt-2.5 text-[13px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] px-2 pt-2.5 type-label">
           <span className="flex items-center gap-2 text-[var(--text-secondary)]">
             <Smartphone className="h-4 w-4" aria-hidden="true" />
             <span>{isStandalonePwa() ? 'Uygulama Modu (PWA)' : 'Tarayıcı Modu'}</span>
@@ -427,7 +429,7 @@ export function ProfilePage() {
           </div>
         </div>
 
-        <p className="px-2 text-[12px] text-[var(--text-muted)]">
+        <p className="px-2 type-caption text-[var(--text-muted)]">
           {user
             ? 'Alışkanlıkların cihazında önbelleklenir ve hesabınla güvenle eşitlenir.'
             : 'Verilerin yalnızca bu tarayıcıda saklanır; tarayıcı verisi silinirse kaybolabilir.'}{' '}

@@ -51,7 +51,7 @@ export function OnboardingPage() {
   return (
     <div className="mx-auto flex min-h-[82dvh] max-w-[460px] flex-col justify-between py-4">
       <div className="flex items-center justify-between">
-        <span className="text-[18px] font-bold tracking-tight text-[var(--text-primary)]">
+        <span className="type-section font-bold tracking-tight text-[var(--text-primary)]">
           PACE
         </span>
         <Button variant="ghost" size="sm" onClick={handleSkip}>
@@ -67,10 +67,10 @@ export function OnboardingPage() {
 
       {step === 1 ? (
         <div key="onboard-1" className="tab-enter my-auto flex flex-col gap-3">
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[var(--text-primary)]">
+          <h1 className="type-welcome font-bold leading-tight tracking-tight text-[var(--text-primary)]">
             Sakin ve sürdürülebilir bir düzen kur.
           </h1>
-          <p className="text-[15px] leading-relaxed text-[var(--text-secondary)]">
+          <p className="type-body leading-relaxed text-[var(--text-secondary)]">
             Her gün ne yapacağını bil, karmaşa ve gürültü olmadan ilerle. Hesap açmadan hemen
             başlayabilirsin.
           </p>
@@ -78,10 +78,10 @@ export function OnboardingPage() {
       ) : (
         <div key="onboard-2" className="tab-enter my-auto flex flex-col gap-5">
           <div className="flex flex-col gap-2">
-            <h1 className="text-[24px] font-bold leading-tight tracking-tight text-[var(--text-primary)]">
+            <h1 className="type-title font-bold leading-tight tracking-tight text-[var(--text-primary)]">
               Başlangıç için 1–3 alışkanlık seç
             </h1>
-            <p className="text-[14px] text-[var(--text-secondary)]">
+            <p className="type-body text-[var(--text-secondary)]">
               İstediğin zaman düzenleyebilir veya yenisini ekleyebilirsin.
             </p>
           </div>
@@ -97,7 +97,7 @@ export function OnboardingPage() {
             ))}
           </div>
           {limitHint ? (
-            <output className="text-[12px] text-[var(--text-secondary)]">
+            <output className="type-caption text-[var(--text-secondary)]">
               En fazla 3 alışkanlık seçebilirsin.
             </output>
           ) : null}

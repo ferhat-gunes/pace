@@ -110,10 +110,10 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
             <ArrowLeft className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
           <div className="min-w-0">
-            <h1 className="truncate text-[20px] font-bold text-[var(--text-primary)]">
+            <h1 className="truncate type-title font-bold text-[var(--text-primary)]">
               {habit.name}
             </h1>
-            <p className="text-[12px] text-[var(--text-secondary)]">
+            <p className="type-caption text-[var(--text-secondary)]">
               {describeHabitRuleTr(habit, todayIso)}
               {stats.prog.pausedDays > 0 ? ` · ${stats.prog.pausedDays} gün mola` : ''}
               {habit.paused ? ' · Duraklatıldı' : ''}
@@ -138,12 +138,12 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
       </div>
 
       {stats.prog.isFinished && (
-        <SurfaceCard padding="lg" className="flex flex-col gap-3 border-[var(--accent-primary)]/40">
+        <SurfaceCard padding="lg" className="flex flex-col gap-3 border-[var(--brand-text)]">
           <div className="flex flex-col gap-1">
-            <h2 className="text-[16px] font-bold text-[var(--text-primary)]">
+            <h2 className="type-section font-bold text-[var(--text-primary)]">
               Hedef Süresi Tamamlandı!
             </h2>
-            <p className="text-[13px] text-[var(--text-secondary)]">
+            <p className="type-body text-[var(--text-secondary)]">
               {stats.prog.completedChallengeDays}/{stats.prog.durationDays} gün tamamlandı ·{' '}
               {stats.prog.pausedDays} gün mola · +{formatNumberTr(stats.prog.totalExtraUnits)}{' '}
               ekstra
@@ -190,13 +190,13 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
         <SurfaceCard padding="md" className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             {stats.prog.birikenAfter > 0 && (
-              <span className="text-[13px] font-semibold text-[var(--accent-streak-ink)]">
+              <span className="type-label font-semibold text-[var(--accent-streak-ink)]">
                 Biriken: {formatNumberTr(stats.prog.birikenAfter)}
                 {habit.unit ? ` ${habit.unit}` : ''}
               </span>
             )}
             {stats.prog.joinedLateDays > 0 && (
-              <span className="text-[12px] text-[var(--text-secondary)]">
+              <span className="type-caption text-[var(--text-secondary)]">
                 Gruba {stats.prog.joinedLateDays + 1}. günde katıldın
               </span>
             )}
@@ -234,14 +234,14 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
       </div>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+        <h2 className="type-section font-semibold text-[var(--text-primary)]">
           Son 30 Günlük Tutarlılık
         </h2>
         <CalendarHeatmap days={stats.period.heatmapDays} />
       </SurfaceCard>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+        <h2 className="type-section font-semibold text-[var(--text-primary)]">
           Son 7 Gün Hızlı Düzenleme
         </h2>
         <div className="flex flex-col divide-y divide-[var(--border-subtle)]">
@@ -253,11 +253,11 @@ export function HabitDetailPage({ habitId }: { habitId: string }) {
             return (
               <div key={day} className="flex items-center justify-between py-2.5">
                 <div className="flex flex-col">
-                  <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                  <span className="type-label font-medium text-[var(--text-primary)]">
                     {day === todayIso ? 'Bugün' : formatShortDateTr(day)}
                   </span>
                   {habit.tracking === 'quantity' && (
-                    <span className="font-mono-num text-[11px] text-[var(--text-secondary)]">
+                    <span className="font-mono-num type-caption text-[var(--text-secondary)]">
                       {formatNumberTr(st.value)} / {formatNumberTr(st.target)}
                       {habit.unit ? ` ${habit.unit}` : ''}
                     </span>

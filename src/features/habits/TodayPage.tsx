@@ -149,10 +149,10 @@ export function TodayPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h1 className="text-[24px] font-bold tracking-tight text-[var(--text-primary)]">
+        <h1 className="type-title font-bold tracking-tight text-[var(--text-primary)]">
           {selectedDate === todayIso ? 'Bugün' : 'Günlük Görünüm'}
         </h1>
-        <p className="text-[13px] text-[var(--text-secondary)]">{formatLongDateTr(selectedDate)}</p>
+        <p className="type-body text-[var(--text-secondary)]">{formatLongDateTr(selectedDate)}</p>
       </div>
 
       {storageError ? (
@@ -209,15 +209,15 @@ export function TodayPage() {
         <div className="flex items-center gap-4">
           <ProgressRing percent={summary.percent} />
           <div className="flex flex-col gap-1">
-            <span className="text-[15px] font-semibold text-[var(--text-primary)]">
+            <span className="type-body font-semibold text-[var(--text-primary)]">
               {selectedDate === todayIso
                 ? 'Bugünkü İlerleme'
                 : `${formatShortDateTr(selectedDate)} İlerlemesi`}
             </span>
-            <span className="font-mono-num text-[13px] text-[var(--text-secondary)]">
+            <span className="font-mono-num type-label text-[var(--text-secondary)]">
               <AnimatedNumber value={summary.completed} /> / {summary.planned} tamamlandı
             </span>
-            <div className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--accent-streak-soft)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent-streak-ink)]">
+            <div className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-pill)] bg-[var(--accent-streak-soft)] px-2.5 py-1 type-caption font-semibold text-[var(--accent-streak-ink)]">
               <Flame
                 className={`h-3.5 w-3.5 ${streak > 0 ? 'flame-alive' : ''}`}
                 aria-hidden="true"
@@ -259,12 +259,11 @@ export function TodayPage() {
           {selectedDayIndex !== -1 && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 rounded-[var(--radius-md)] border border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]"
+              className="pointer-events-none absolute inset-y-0 left-0 rounded-[var(--radius-md)] border border-[var(--accent-primary)] bg-[var(--accent-primary)]"
               style={{
                 width: 'calc((100% - 36px) / 7)',
                 transform: `translateX(calc(${selectedDayIndex} * (100% + 6px)))`,
                 transition: 'transform 200ms var(--ease-out)',
-                willChange: 'transform',
               }}
             />
           )}
@@ -285,24 +284,26 @@ export function TodayPage() {
                 aria-pressed={isSelected}
                 className={`relative z-10 flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] border cursor-pointer transition-colors duration-150 ${
                   isSelected
-                    ? 'border-transparent text-[var(--accent-primary)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                    ? 'border-transparent text-[var(--on-accent-primary)] underline decoration-2 underline-offset-2'
+                    : 'border-[var(--border-control)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--brand-text)]'
                 }`}
               >
-                <span className="text-[11px] font-medium uppercase">{formatShortDayTr(day)}</span>
+                <span className="type-caption font-medium uppercase">{formatShortDayTr(day)}</span>
                 <span
-                  className={`font-mono-num text-[14px] font-semibold ${
-                    isToday && !isSelected ? 'text-[var(--accent-primary)]' : ''
+                  className={`font-mono-num type-label font-semibold ${
+                    isToday && !isSelected ? 'text-[var(--accent-ink)]' : ''
                   }`}
                 >
                   {formatDayNumberTr(day)}
                 </span>
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    allDone ? 'bg-[var(--accent-primary)]' : 'bg-transparent'
+                  className={`font-mono-num type-caption leading-none ${
+                    allDone ? 'text-current' : 'text-transparent'
                   }`}
                   aria-hidden="true"
-                />
+                >
+                  {allDone ? '✓' : '·'}
+                </span>
               </button>
             );
           })}
@@ -376,7 +377,7 @@ export function TodayPage() {
           <button
             type="button"
             onClick={() => setShowInactive((v) => !v)}
-            className="flex w-full items-center justify-between py-1 text-[13px] font-semibold text-[var(--text-secondary)] cursor-pointer"
+            className="flex w-full items-center justify-between py-1 type-label font-semibold text-[var(--text-secondary)] cursor-pointer"
           >
             <span>Duraklatılanlar & Bitenler ({inactiveHabits.length})</span>
             <ChevronDown
@@ -400,10 +401,10 @@ export function TodayPage() {
                       params={{ habitId: h.id }}
                       className="min-w-0 flex-1"
                     >
-                      <span className="truncate text-[14px] font-semibold text-[var(--text-primary)]">
+                      <span className="truncate type-label font-semibold text-[var(--text-primary)]">
                         {h.name}
                       </span>
-                      <p className="text-[12px] text-[var(--text-secondary)]">
+                      <p className="type-caption text-[var(--text-secondary)]">
                         {fin ? 'Süre tamamlandı' : 'Mola (Duraklatıldı)'}
                       </p>
                     </Link>

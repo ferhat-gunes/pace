@@ -121,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="flex items-center justify-between px-2">
                 <Link
                   to="/"
-                  className="text-[20px] font-bold tracking-tight text-[var(--text-primary)]"
+                  className="type-title font-bold tracking-tight text-[var(--text-primary)]"
                 >
                   PACE
                 </Link>
@@ -130,7 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
               <Link
                 to="/habits/new"
-                className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-pill)] bg-[var(--accent-primary)] px-4 text-[14px] font-semibold text-[var(--on-accent-primary)] hover:bg-[var(--accent-primary-hover)]"
+                className="pressable inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-pill)] border border-[var(--cta-border)] bg-[var(--cta-fill)] px-4 type-body font-semibold text-[var(--cta-text)] hover:bg-[var(--brand-subtle)] hover:text-[var(--brand-text)]"
               >
                 <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
                 <span>Yeni Alışkanlık</span>
@@ -145,16 +145,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                       key={item.to}
                       to={item.to}
                       aria-current={active ? 'page' : undefined}
-                      className={`pressable flex min-h-[44px] items-center gap-3 rounded-[var(--radius-md)] px-3 text-[14px] font-semibold ${
+                      className={`pressable flex min-h-[44px] items-center gap-3 rounded-[var(--radius-md)] px-3 type-label font-semibold ${
                         active
-                          ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                          ? 'bg-[var(--cta-fill)] text-[var(--cta-text)] underline decoration-2 underline-offset-2'
                           : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       <NavIcon
-                        className={`h-5 w-5 transition-transform duration-150 ${
-                          active ? 'scale-105' : ''
-                        }`}
+                        className="h-5 w-5"
                         strokeWidth={active ? 2.25 : 1.75}
                         aria-hidden="true"
                       />
@@ -169,24 +167,22 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 to="/notifications"
                 aria-current={pathname === '/notifications' ? 'page' : undefined}
-                className={`pressable flex min-h-[44px] items-center gap-3 rounded-[var(--radius-md)] px-3 text-[14px] font-semibold ${
+                className={`pressable flex min-h-[44px] items-center gap-3 rounded-[var(--radius-md)] px-3 type-label font-semibold ${
                   pathname === '/notifications'
-                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                    ? 'bg-[var(--cta-fill)] text-[var(--cta-text)] underline decoration-2 underline-offset-2'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <span className="relative inline-flex">
                   <Bell
-                    className={`h-5 w-5 transition-transform duration-150 ${
-                      pathname === '/notifications' ? 'scale-105' : ''
-                    }`}
+                    className="h-5 w-5"
                     strokeWidth={pathname === '/notifications' ? 2.25 : 1.75}
                     aria-hidden="true"
                   />
                   {unreadCount > 0 && (
                     <span
                       aria-label={`${unreadCount} okunmamış bildirim`}
-                      className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[var(--accent-streak)]"
+                      className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-none bg-[var(--accent-streak)]"
                     />
                   )}
                 </span>
@@ -197,16 +193,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-current={
                   pathname === '/profile' || pathname.startsWith('/settings') ? 'page' : undefined
                 }
-                className={`pressable flex min-h-[44px] items-center gap-3 rounded-[var(--radius-md)] px-3 text-[14px] font-semibold ${
+                className={`pressable flex min-h-[44px] items-center gap-3 rounded-[var(--radius-md)] px-3 type-label font-semibold ${
                   pathname === '/profile' || pathname.startsWith('/settings')
-                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                    ? 'bg-[var(--cta-fill)] text-[var(--cta-text)] underline decoration-2 underline-offset-2'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <User
-                  className={`h-5 w-5 transition-transform duration-150 ${
-                    pathname === '/profile' || pathname.startsWith('/settings') ? 'scale-105' : ''
-                  }`}
+                  className="h-5 w-5"
                   strokeWidth={
                     pathname === '/profile' || pathname.startsWith('/settings') ? 2.25 : 1.75
                   }
@@ -222,7 +216,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-h-[100dvh] flex-1 flex-col">
           {isPrimaryTab && (
             <header className="mx-auto flex w-full max-w-[920px] items-center justify-between px-5 pt-4 lg:hidden">
-              <span className="text-[18px] font-bold tracking-tight text-[var(--text-primary)]">
+              <span className="type-section font-bold tracking-tight text-[var(--text-primary)]">
                 PACE
               </span>
               <div className="flex items-center gap-1">
@@ -236,7 +230,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {unreadCount > 0 && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[var(--accent-streak)]"
+                      className="pointer-events-none absolute right-2.5 top-2.5 h-2 w-2 rounded-none bg-[var(--accent-streak)]"
                     />
                   )}
                 </Link>
@@ -245,7 +239,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   aria-label="Profil ve Ayarlar"
                   className="pressable inline-flex h-[44px] w-[44px] items-center justify-center rounded-[var(--radius-pill)]"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary-soft)] text-[13px] font-bold text-[var(--accent-primary)]">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] type-label font-bold text-[var(--on-accent-primary)]">
                     {user ? (
                       (user.displayName || user.username || user.email).slice(0, 2).toUpperCase()
                     ) : (
@@ -261,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             id="main-content"
             className={`mx-auto w-full max-w-[920px] flex-1 px-5 py-4 ${
               isPrimaryTab
-                ? 'pb-28 lg:py-8 lg:pb-12'
+                ? 'pb-36 lg:py-8 lg:pb-12'
                 : !hideChrome
                   ? 'pb-10 lg:py-8 lg:pb-12'
                   : 'py-6'
@@ -278,7 +272,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-center gap-2.5 px-3 pb-[calc(14px+env(safe-area-inset-bottom))] pt-2 lg:hidden">
             <nav
               aria-label="Alt gezinme"
-              className="glass-surface w-full max-w-[340px] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-glass)] bg-[var(--surface-elevated)] p-1.5 shadow-[var(--shadow-float)]"
+              className="w-full max-w-[340px] flex-1 rounded-[var(--radius-pill)] border border-[var(--border-glass)] bg-[var(--surface-elevated)] p-1.5 shadow-[var(--shadow-float)]"
             >
               <div className="relative grid grid-cols-4">
                 <span
@@ -288,7 +282,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                     width: '25%',
                     transform: `translateX(${Math.max(0, activeTabIndex) * 100}%)`,
                     transition: 'transform 200ms var(--ease-out)',
-                    willChange: 'transform',
                   }}
                 />
                 {PRIMARY_NAV.map((item) => {
@@ -300,9 +293,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                       to={item.to}
                       aria-label={item.label}
                       aria-current={active ? 'page' : undefined}
-                      className={`relative z-10 flex h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-pill)] px-1 text-[10.5px] font-semibold transition-colors duration-150 ${
+                      className={`relative z-10 flex h-[var(--control-h)] min-w-0 flex-col items-center justify-center gap-0.5 rounded-none px-1 type-label font-semibold transition-colors duration-150 ${
                         active
-                          ? 'text-[var(--on-accent-primary)]'
+                          ? 'text-[var(--cta-text)] underline decoration-2 underline-offset-2'
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
@@ -310,8 +303,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         className="h-[18px] w-[18px] shrink-0"
                         strokeWidth={active ? 2.25 : 1.75}
                         style={{
-                          transform: active ? 'translateY(-1px) scale(1.06)' : 'scale(1)',
-                          transition: 'transform 180ms var(--ease-out)',
+                          transform: 'none',
                         }}
                         aria-hidden="true"
                       />
@@ -325,7 +317,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               to="/habits/new"
               aria-label="Yeni alışkanlık ekle"
-              className="fab-spring flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-[var(--accent-primary)] text-[var(--on-accent-primary)] shadow-[var(--shadow-float)] hover:bg-[var(--accent-primary-hover)]"
+              className="fab-spring flex h-[var(--control-h)] w-[var(--control-h)] shrink-0 items-center justify-center rounded-none border border-[var(--cta-border)] bg-[var(--cta-fill)] text-[var(--cta-text)] shadow-[var(--shadow-float)] hover:bg-[var(--brand-subtle)] hover:text-[var(--brand-text)]"
             >
               <Plus
                 className="fab-plus h-6 w-6 transition-transform duration-200 ease-[var(--ease-out)]"

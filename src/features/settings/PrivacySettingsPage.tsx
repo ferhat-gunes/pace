@@ -128,7 +128,7 @@ export function PrivacySettingsPage() {
       <SettingsHeader title="Gizlilik ve Sosyal" />
 
       <SurfaceCard padding="lg" className="flex flex-col gap-4">
-        <p className="text-[13px] text-[var(--text-secondary)]">
+        <p className="type-body text-[var(--text-secondary)]">
           Bireysel alışkanlıkların hiçbir zaman başkalarıyla paylaşılmaz; yalnızca ortak gruplardaki
           katılımın görünür.
         </p>
@@ -136,7 +136,7 @@ export function PrivacySettingsPage() {
         <div className="flex flex-col gap-2">
           <span
             id="privacy-visibility-label"
-            className="text-[14px] font-semibold text-[var(--text-primary)]"
+            className="type-label font-semibold text-[var(--text-primary)]"
           >
             Profil görünürlüğü
           </span>
@@ -155,7 +155,7 @@ export function PrivacySettingsPage() {
         <div className="flex flex-col gap-2">
           <span
             id="privacy-friends-label"
-            className="text-[14px] font-semibold text-[var(--text-primary)]"
+            className="type-label font-semibold text-[var(--text-primary)]"
           >
             Arkadaşlık İstekleri
           </span>
@@ -174,7 +174,7 @@ export function PrivacySettingsPage() {
         <div className="flex flex-col gap-2">
           <span
             id="privacy-groups-label"
-            className="text-[14px] font-semibold text-[var(--text-primary)]"
+            className="type-label font-semibold text-[var(--text-primary)]"
           >
             Grup Davetleri
           </span>
@@ -193,21 +193,21 @@ export function PrivacySettingsPage() {
       </SurfaceCard>
 
       <SurfaceCard padding="lg" className="flex flex-col gap-3">
-        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
+        <h2 className="type-section font-semibold text-[var(--text-primary)]">
           Engellenen Kullanıcılar ({blockedUsers.length})
         </h2>
         {blockedUsers.length === 0 ? (
-          <p className="text-[13px] text-[var(--text-muted)]">Engellediğin kullanıcı yok.</p>
+          <p className="type-body text-[var(--text-muted)]">Engellediğin kullanıcı yok.</p>
         ) : (
           <div className="flex flex-col divide-y divide-[var(--border-subtle)]">
             {blockedUsers.map((b) => (
               <div key={b.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0">
-                  <div className="truncate text-[14px] font-semibold text-[var(--text-primary)]">
+                  <div className="truncate type-label font-semibold text-[var(--text-primary)]">
                     {b.displayName || (b.username ? `@${b.username}` : 'Kullanıcı')}
                   </div>
                   {b.username && (
-                    <div className="truncate text-[12px] text-[var(--text-muted)]">
+                    <div className="truncate type-caption text-[var(--text-muted)]">
                       @{b.username}
                     </div>
                   )}

@@ -83,11 +83,11 @@ export function InvitePreviewPage({ token }: { token: string }) {
 
   return (
     <div className="mx-auto flex max-w-[460px] flex-col gap-5 py-6">
-      <h1 className="text-[22px] font-bold text-[var(--text-primary)]">
+      <h1 className="type-title font-bold text-[var(--text-primary)]">
         {invite.type === 'group' ? 'Grup Daveti' : 'Arkadaşlık Daveti'}
       </h1>
       <SurfaceCard padding="lg" className="flex flex-col gap-4">
-        <p className="text-[14px] text-[var(--text-secondary)]">
+        <p className="type-body text-[var(--text-secondary)]">
           <strong>@{invite.inviterUsername ?? 'kullanıcı'}</strong> seni{' '}
           {invite.type === 'group' && invite.group
             ? `"${invite.group.name}" (${invite.group.memberCount} üye) grubuna`
