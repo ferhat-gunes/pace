@@ -1,6 +1,6 @@
 ﻿# PACE — Kullanıcı Akışları ve Senaryo Tasarımı (Mermaid Flowcharts)
 
-> **Kapsam:** Bu doküman PACE'nin canlı kullanıcı senaryolarını ekranlar arası geçişler, karar noktaları, sistem yanıtları ve hata durumlarıyla birlikte **Mermaid `flowchart TD`** formatında tanımlar. Rotalar `src/app/router.tsx`, metinler mevcut ekranlarla hizalıdır.
+> **Kapsam:** Bu doküman PACE'nin kullanıcı senaryolarını ekranlar arası geçişler, karar noktaları, sistem yanıtları ve hata durumlarıyla birlikte **Mermaid `flowchart TD`** formatında tanımlar. Rotalar `src/app/router.tsx` ile, metinler uygulama ekranlarıyla hizalıdır.
 
 ---
 
@@ -19,7 +19,10 @@ flowchart TD
   Step2 -->|"Seçilenlerle Devam Et (N)"| WriteLocal["Seçilen şablonları yerel alışkanlık olarak yaz"]
   WriteLocal --> Today
   Step2 -->|"Kendi alışkanlığımı ekleyeceğim"| SkipFlag
-  Today -->|"storageError"| StorageErr["Bugün InlineBanner: Tarayıcı depolama alanı kullanılamıyor; kayıtlar bu oturumda tutulacak."]
+  Step2 -->|"4. şablon"| LimitHint["En fazla 3 alışkanlık seçebilirsin."]
+  Step1 -->|"storageError"| StorageErr["InlineBanner: Tarayıcı depolama alanı kullanılamıyor; kayıtlar bu oturumda tutulacak."]
+  Step2 -->|"storageError"| StorageErr
+  Today -->|"storageError"| StorageErr
 ```
 
 | Aksiyon | Sistem Yanıtı | Kalıcı Sonuç | Hata Durumu |
@@ -28,7 +31,7 @@ flowchart TD
 | `Seçilenlerle Devam Et (N)` | Seçili şablonlar yerel alışkanlık olur | `habits` yazılır, `/` | Aynı `storageError` bandı Bugün'de |
 | `Kendi alışkanlığımı ekleyeceğim` | Seçim yokken `/` | `onboardingCompleted = true` | — |
 
-Canlı metin: Adım 1 `Sakin ve sürdürülebilir bir düzen kur.` Adım 2 başlığı `Başlangıç için 1–3 alışkanlık seç`; seçim üst sınırı uygulanmaz. Varsayılan seçim `Su İç` ve `Kitap Oku`.
+Adım 1: `Sakin ve sürdürülebilir bir düzen kur.` Adım 2: `Başlangıç için 1–3 alışkanlık seç`. En fazla 3 şablon seçilir. Varsayılan seçim `Su İç` ve `Kitap Oku`.
 
 ---
 
@@ -49,7 +52,7 @@ flowchart TD
   LoginForm -- "200 OK" --> AfterAuth
   AutoHandle --> AfterAuth
 
-  AfterAuth --> Redirect{"?redirect= veya pace_pending_redirect güvenli iç yol mu?"}
+  AfterAuth --> Redirect{"?redirect= / pace_pending_redirect / pace:pending_invite_token güvenli iç yol mu?"}
   Redirect -- "Evet" --> Target["Kayıtlı iç rotaya git"]
   Redirect -- "Hayır" --> Today["Ekran: Bugün (/)"]
   Today --> GuestBanner{"pendingMigrationCount > 0?"}
@@ -57,7 +60,7 @@ flowchart TD
   GuestBanner -- "Hayır" --> TodayIdle["Bugün listesi"]
 ```
 
-Auth bilgi bandı (misafir alışkanlık varsa): `Cihazındaki N yerel alışkanlık giriş sonrası onayınla hesabına aktarılacaktır.`  
+Auth bilgi bandı (misafir alışkanlık varsa): `Cihazındaki N yerel alışkanlık giriş sonrası onayınla hesabına aktarılacak.`  
 `Misafir Olarak Devam Et` ve geri ok `/` açar. Şifre sıfırlama `/auth` üzerinde değil, `/settings/account` içindedir.
 
 ---
@@ -92,11 +95,11 @@ flowchart TD
   Tabs -- "Mola" --> PauseList["paused olanlar"]
   Tabs -- "Arşiv" --> ArchiveList["archivedAt olanlar"]
   ArchiveList -->|"Geri Yükle"| Restore["restoreHabit · toast geri yüklendi"]
-  ActiveList --> NewHabit["Masaüstü: Yeni -> /habits/new"]
+  ActiveList --> NewHabit["Masaüstü: Yeni Alışkanlık -> /habits/new"]
   Habits -->|"Boş Aktif"| EmptyActive["Henüz alışkanlık eklemedin. + Yeni Alışkanlık Ekle"]
 ```
 
-Boş sekmeler: `Duraklatılmış alışkanlığın yok.` / `Arşivlenmiş alışkanlığın yok.` / `Henüz ortak alışkanlığın yok.` Arama boşsa `Aramanla eşleşen alışkanlık yok.`
+Boş sekmeler: `Molada alışkanlığın yok.` / `Arşivlenmiş alışkanlığın yok.` / `Henüz ortak alışkanlığın yok.` Arama boşsa `Aramanla eşleşen alışkanlık yok.`
 
 ---
 
@@ -221,7 +224,7 @@ flowchart TD
 
   Tabs -- "Arkadaşlar" --> Search["Kullanıcı adı ara · debounce 250ms · en az 2 karakter"]
   Search --> Found{"Sonuç var mı?"}
-  Found -- "Hayır" --> Stay["Liste değişmez; boş arama kartı yok"]
+  Found -- "Hayır" --> EmptySearch["Sonuç yok · Davet bağlantısı paylaşarak da arkadaş ekleyebilirsin."]
   Found -- "Evet" --> AddBtn["Ekle -> POST friends/requests"]
   AddBtn -- "Hata" --> ApiToast["API hata toast"]
   AddBtn -- "OK" --> ReqSent["Toast: @kullanıcı istek gönderildi"]
@@ -229,9 +232,9 @@ flowchart TD
   Tabs -- "Arkadaşlar" --> Share["Davet Bağlantısı Paylaş"]
   Share --> InviteUrl["/invite/:token kopyala veya Web Share"]
 
-  Tabs -- "Gelen istek" --> Respond{"Kabul / X"}
+  Tabs -- "Gelen istek" --> Respond{"Kabul / Reddet"}
   Respond -- "Kabul" --> FriendAdded["Arkadaş eklendi"]
-  Respond -- "X" --> DeclineReq["İstek kalkar"]
+  Respond -- "Reddet" --> DeclineReq["İstek kalkar"]
 
   FriendAdded --> UserProfile["/users/:username"]
   UserProfile --> ProfileActions["Arkadaş Ekle / İstek Gönderildi / Arkadaşlıktan Çıkar / Engelle"]
@@ -244,7 +247,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   DeepLink(["/?join= veya /?invite= veya /invite/:token"]) --> Preview["GET davet"]
-  Preview -- "Geçersiz" --> Invalid["Davet Geçersiz · Ana Sayfaya Dön"]
+  Preview -- "Geçersiz" --> Invalid["Davet Geçersiz · Bugün'e Dön"]
   Preview -- "OK" --> Kind{"Grup / Arkadaşlık"}
   Kind --> Guest{"Oturum var mı?"}
   Guest -- "Hayır + Katıl" --> AuthRedirect["/auth?redirect=/invite/:token"]
@@ -261,10 +264,12 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  GroupNew(["/social -> Yeni Grup"]) --> GroupForm["/social/groups/new · Grup Adı + Kısa Açıklama"]
+  GroupNew(["/social -> Yeni Grup"]) --> GuestGroup{"Oturum var mı?"}
+  GuestGroup -- "Hayır" --> GuestSocialNew["Sosyal özellikler için giriş yap · Giriş Yap / Kayıt Ol"]
+  GuestGroup -- "Evet" --> GroupForm["/social/groups/new · Grup Adı + Kısa Açıklama"]
   GroupForm --> CreateGroup["POST /api/v1/groups"]
   CreateGroup -- "OK" --> GroupDetail["/social/groups/:id"]
-  CreateGroup -- "Misafir / hata" --> ToastErr["Grup oluşturulamadı"]
+  CreateGroup -- "Hata" --> ToastErr["Grup oluşturulamadı"]
 
   GroupDetail --> SubAction{"Grup işlemi"}
   SubAction -- "Üye davet et" --> GenInvite["Davet üret · sheet Gruba Davet Et"]
@@ -275,13 +280,13 @@ flowchart TD
   SubAction -- "İşaretle / Tamamlandı" --> GroupCheckin["Bugünkü check-in"]
   GroupCheckin --> UpdateMatrix["Haftalık Grup Matrisi"]
 
-  SubAction -- "Alkış" --> CheerBtn["POST reactions type cheer"]
+  SubAction -- "Alkış / Dürt" --> CheerBtn["POST reactions type cheer veya nudge"]
   CheerBtn -- "Hata / 429" --> LimitToast["API hata toast"]
-  CheerBtn -- "OK" --> SentToast["Alkış gönderildi."]
+  CheerBtn -- "OK" --> SentToast["Alkış gönderildi. / Nazik dürtme gönderildi."]
 
   SubAction -- "Grup ayarları" --> SettingsSheet["Ad kaydet · Devret · Çıkar · Gruptan Ayrıl"]
+  SettingsSheet -- "Sahip ve başka üye var" --> TransferFirst["Gruptan ayrılmadan önce sahipliği başka bir üyeye devret."]
   SettingsSheet -- "Ayrıl" --> LeaveReq["POST leave"]
-  LeaveReq -- "TRANSFER_REQUIRED" --> TransferToast["Önce sahipliği başka üyeye devret"]
   LeaveReq -- "OK" --> SocialBack["/social"]
 ```
 
@@ -293,7 +298,7 @@ flowchart TD
 flowchart TD
   BellTap(["Zil / Bildirimler"]) --> NotifCenter["/notifications"]
   NotifCenter --> Guest{"Oturum var mı?"}
-  Guest -- "Hayır" --> EmptyGuest["Şimdilik yeni bir bildirimin yok."]
+  Guest -- "Hayır" --> EmptyGuest["Bildirimler için giriş yap · Giriş Yap"]
   Guest -- "Evet" --> List["BUGÜN / DÜN / DAHA ÖNCE"]
   List --> ReadAll["Tümünü Okundu İşaretle"]
   List --> OpenItem["groupId -> grup · friend_request -> /social"]
@@ -334,7 +339,7 @@ flowchart TD
   Account --> AccOps["Görünen ad · kullanıcı adı · yedek şifre / OTP sıfırlama · tüm cihazlardan çıkış · hesabı sil"]
   AccOps -- "Sil + yönetilen grup" --> TransferGroups["Önce grupları devret"]
 
-  Privacy --> PrivOps["Arkadaşlık İstekleri · Grup Davetleri · Engellenenler"]
+  Privacy --> PrivOps["Profil görünürlüğü · Arkadaşlık İstekleri · Grup Davetleri · Engellenenler"]
   PrivOps --> PatchPrivacy["PATCH privacy"]
 
   Data --> DataOps{"İşlem"}

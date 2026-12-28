@@ -5,6 +5,7 @@ import {
   IconButton,
   SkeletonLoader,
   SurfaceCard,
+  buttonClasses,
 } from '@/components/ui';
 import { useAuthStore } from '@/features/auth/authStore';
 import { ApiClientError, type NotificationItem, notificationsApi } from '@/lib/api';
@@ -39,6 +40,7 @@ function formatLocalTime(createdAt: string): string {
 export function NotificationsPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
+  const authInitialized = useAuthStore((s) => s.initialized);
   const pushEnabled = useAuthStore((s) => s.pushEnabled);
   const clearUnread = useAuthStore((s) => s.clearUnread);
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -105,7 +107,20 @@ export function NotificationsPage() {
         </div>
       </div>
 
-      {loading ? (
+      {!authInitialized ? (
+        <SkeletonLoader count={3} />
+      ) : !user ? (
+        <EmptyState
+          icon={<Bell className="h-6 w-6" aria-hidden="true" />}
+          title="Bildirimler için giriş yap"
+          description="Arkadaşlık isteklerin, grup davetlerin ve teşviklerin hesap açınca burada listelenir."
+          action={
+            <Link to="/auth" className={buttonClasses('primary', 'md')}>
+              Giriş Yap
+            </Link>
+          }
+        />
+      ) : loading ? (
         <SkeletonLoader count={3} />
       ) : errorMsg ? (
         <ErrorState message={errorMsg} onRetry={() => void load()} />

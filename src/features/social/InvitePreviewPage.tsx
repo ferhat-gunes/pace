@@ -75,7 +75,7 @@ export function InvitePreviewPage({ token }: { token: string }) {
           icon={<Users className="h-6 w-6" aria-hidden="true" />}
           title="Davet Geçersiz"
           description={errorMsg ?? 'Bu davet bağlantısı artık geçerli değil.'}
-          action={<Button onClick={() => void navigate({ to: '/' })}>Ana Sayfaya Dön</Button>}
+          action={<Button onClick={() => void navigate({ to: '/' })}>Bugün'e Dön</Button>}
         />
       </div>
     );

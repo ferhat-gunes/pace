@@ -61,22 +61,26 @@ export function PrivacySettingsPage() {
   }, [loadPrivacy]);
 
   const updateSetting = async (patch: {
+    profileVisibility?: 'friends' | 'private';
     allowFriendRequests?: 'everyone' | 'nobody';
     allowGroupInvites?: 'everyone' | 'friends' | 'nobody';
   }) => {
+    const prevVisibility = profileVisibility;
     const prevFriend = allowFriendRequests;
     const prevGroup = allowGroupInvites;
+    if (patch.profileVisibility) setProfileVisibility(patch.profileVisibility);
     if (patch.allowFriendRequests) setAllowFriendRequests(patch.allowFriendRequests);
     if (patch.allowGroupInvites) setAllowGroupInvites(patch.allowGroupInvites);
 
     try {
       await socialApi.updatePrivacy({
-        profileVisibility,
+        profileVisibility: patch.profileVisibility ?? profileVisibility,
         allowFriendRequests: patch.allowFriendRequests ?? allowFriendRequests,
         allowGroupInvites: patch.allowGroupInvites ?? allowGroupInvites,
       });
       toast.success('Gizlilik tercihi güncellendi.');
     } catch (err) {
+      setProfileVisibility(prevVisibility);
       setAllowFriendRequests(prevFriend);
       setAllowGroupInvites(prevGroup);
       toast.error(err instanceof ApiClientError ? err.message : 'Tercih kaydedilemedi.');
@@ -128,6 +132,25 @@ export function PrivacySettingsPage() {
           Bireysel alışkanlıkların hiçbir zaman başkalarıyla paylaşılmaz; yalnızca ortak gruplardaki
           katılımın görünür.
         </p>
+
+        <div className="flex flex-col gap-2">
+          <span
+            id="privacy-visibility-label"
+            className="text-[14px] font-semibold text-[var(--text-primary)]"
+          >
+            Profil görünürlüğü
+          </span>
+          <SegmentedControl<'friends' | 'private'>
+            ariaLabelledBy="privacy-visibility-label"
+            fullWidth
+            value={profileVisibility}
+            onChange={(val) => void updateSetting({ profileVisibility: val })}
+            options={[
+              { value: 'friends', label: 'Arkadaşlar' },
+              { value: 'private', label: 'Gizli' },
+            ]}
+          />
+        </div>
 
         <div className="flex flex-col gap-2">
           <span

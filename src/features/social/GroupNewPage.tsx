@@ -1,15 +1,26 @@
-import { Button, IconButton, SurfaceCard, TextInput, Textarea } from '@/components/ui';
+import {
+  Button,
+  EmptyState,
+  IconButton,
+  SkeletonLoader,
+  SurfaceCard,
+  TextInput,
+  Textarea,
+} from '@/components/ui';
+import { useAuthStore } from '@/features/auth/authStore';
 import { ApiClientError, socialApi } from '@/lib/api';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { type CreateGroupInput, createGroupSchema } from '@shared/schemas';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check, Users } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 
 export function GroupNewPage() {
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+  const authInitialized = useAuthStore((s) => s.initialized);
   const form = useForm<z.input<typeof createGroupSchema>, unknown, CreateGroupInput>({
     resolver: zodResolver(createGroupSchema),
     defaultValues: { name: '', description: '' },
@@ -24,6 +35,29 @@ export function GroupNewPage() {
       toast.error(err instanceof ApiClientError ? err.message : 'Grup oluşturulamadı.');
     }
   });
+
+  if (!authInitialized) {
+    return (
+      <div className="mx-auto flex max-w-[520px] flex-col gap-4">
+        <SkeletonLoader count={2} />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-[520px] py-6">
+        <EmptyState
+          icon={<Users className="h-6 w-6" aria-hidden="true" />}
+          title="Sosyal özellikler için giriş yap"
+          description="Arkadaş eklemek, ortak alışkanlık grupları kurmak ve nazik teşvik göndermek için ücretsiz hesap oluşturabilirsin."
+          action={
+            <Button onClick={() => void navigate({ to: '/auth' })}>Giriş Yap / Kayıt Ol</Button>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex max-w-[520px] flex-col gap-5">

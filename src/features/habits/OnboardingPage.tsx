@@ -1,21 +1,36 @@
-import { Button, FilterChip } from '@/components/ui';
+import { Button, FilterChip, InlineBanner } from '@/components/ui';
 import { STARTER_PRESETS } from '@shared/domain';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Check } from 'lucide-react';
 import { useState } from 'react';
 import { useHabitStore } from './store';
 
+const MAX_STARTER_HABITS = 3;
+
 export function OnboardingPage() {
   const navigate = useNavigate();
   const completeOnboarding = useHabitStore((s) => s.completeOnboarding);
   const skipOnboarding = useHabitStore((s) => s.skipOnboarding);
+  const storageError = useHabitStore((s) => s.storageError);
 
   const [step, setStep] = useState<1 | 2>(1);
   const [selected, setSelected] = useState<string[]>(['water', 'reading']);
   const [busy, setBusy] = useState(false);
+  const [limitHint, setLimitHint] = useState(false);
 
   const togglePreset = (id: string) => {
-    setSelected((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
+    setSelected((prev) => {
+      if (prev.includes(id)) {
+        setLimitHint(false);
+        return prev.filter((p) => p !== id);
+      }
+      if (prev.length >= MAX_STARTER_HABITS) {
+        setLimitHint(true);
+        return prev;
+      }
+      setLimitHint(false);
+      return [...prev, id];
+    });
   };
 
   const handleSkip = async () => {
@@ -43,6 +58,12 @@ export function OnboardingPage() {
           Atla
         </Button>
       </div>
+
+      {storageError ? (
+        <InlineBanner tone="danger" role="alert">
+          {storageError}
+        </InlineBanner>
+      ) : null}
 
       {step === 1 ? (
         <div key="onboard-1" className="tab-enter my-auto flex flex-col gap-3">
@@ -75,6 +96,11 @@ export function OnboardingPage() {
               />
             ))}
           </div>
+          {limitHint ? (
+            <output className="text-[12px] text-[var(--text-secondary)]">
+              En fazla 3 alışkanlık seçebilirsin.
+            </output>
+          ) : null}
         </div>
       )}
 

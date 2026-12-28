@@ -69,8 +69,17 @@ export function AuthPage() {
         target = undefined;
       }
     }
+    if (!target) {
+      try {
+        const pendingInvite = sessionStorage.getItem('pace:pending_invite_token');
+        if (pendingInvite) target = `/invite/${pendingInvite}`;
+      } catch {
+        target = undefined;
+      }
+    }
     try {
       sessionStorage.removeItem(PENDING_REDIRECT_KEY);
+      sessionStorage.removeItem('pace:pending_invite_token');
     } catch {
       // ignore
     }
@@ -153,7 +162,7 @@ export function AuthPage() {
       {guestCount > 0 && (
         <InlineBanner tone="info">
           Cihazındaki <strong className="font-mono-num">{guestCount}</strong> yerel alışkanlık giriş
-          sonrası onayınla hesabına aktarılacaktır.
+          sonrası onayınla hesabına aktarılacak.
         </InlineBanner>
       )}
 

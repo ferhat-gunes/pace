@@ -30,6 +30,7 @@ export function SocialPage() {
   const [searchResults, setSearchResults] = useState<
     Array<{ id: string; username: string | null; displayName: string }>
   >([]);
+  const [searchSettled, setSearchSettled] = useState(false);
   const [loading, setLoading] = useState(true);
   const searchSeqRef = useRef(0);
 
@@ -67,20 +68,24 @@ export function SocialPage() {
     if (!user || trimmed.length < 2) {
       searchSeqRef.current += 1;
       setSearchResults([]);
+      setSearchSettled(false);
       return;
     }
     const seq = ++searchSeqRef.current;
+    setSearchSettled(false);
     const timer = window.setTimeout(() => {
       socialApi
         .searchUsers(trimmed)
         .then((res) => {
           if (searchSeqRef.current === seq) {
             setSearchResults(res.users);
+            setSearchSettled(true);
           }
         })
         .catch(() => {
           if (searchSeqRef.current === seq) {
             setSearchResults([]);
+            setSearchSettled(true);
           }
         });
     }, 250);
@@ -228,6 +233,14 @@ export function SocialPage() {
             </Button>
           </div>
 
+          {searchSettled && searchResults.length === 0 && (
+            <EmptyState
+              icon={<Search className="h-6 w-6" aria-hidden="true" />}
+              title="Sonuç yok"
+              description="Davet bağlantısı paylaşarak da arkadaş ekleyebilirsin."
+            />
+          )}
+
           {searchResults.length > 0 && (
             <SurfaceCard
               padding="sm"
@@ -316,6 +329,7 @@ export function SocialPage() {
                       }}
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Reddet</span>
                     </Button>
                   </div>
                 </div>

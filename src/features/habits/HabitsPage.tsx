@@ -69,7 +69,7 @@ export function HabitsPage() {
         <Link to="/habits/new" className="hidden lg:inline-flex">
           <Button size="sm">
             <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-            <span>Yeni</span>
+            <span>Yeni Alışkanlık</span>
           </Button>
         </Link>
       </div>
@@ -125,12 +125,20 @@ export function HabitsPage() {
               tab === 'archived'
                 ? 'Arşivlenmiş alışkanlığın yok.'
                 : tab === 'paused'
-                  ? 'Duraklatılmış alışkanlığın yok.'
+                  ? 'Molada alışkanlığın yok.'
                   : tab === 'shared'
                     ? 'Henüz ortak alışkanlığın yok.'
                     : 'Henüz alışkanlık eklemedin.'
             }
-            description="Yeni bir alışkanlık ekleyerek günlük takibine başlayabilirsin."
+            description={
+              tab === 'archived'
+                ? 'Arşivlediğin alışkanlıklar burada durur; istediğinde geri yükleyebilirsin.'
+                : tab === 'paused'
+                  ? 'Mola verdiğin alışkanlıklar burada listelenir.'
+                  : tab === 'shared'
+                    ? 'Bir gruba bağladığın alışkanlıklar burada görünür.'
+                    : 'Yeni bir alışkanlık ekleyerek günlük takibine başlayabilirsin.'
+            }
             action={
               tab === 'active' ? (
                 <Link to="/habits/new">

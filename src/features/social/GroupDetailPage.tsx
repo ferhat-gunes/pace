@@ -15,6 +15,7 @@ import { formatShortDayTr, localDateIso } from '@shared/domain';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeft,
+  BellRing,
   Check,
   Copy,
   LogOut,
@@ -290,14 +291,24 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
                     })}
                     <td className="py-2.5 text-right">
                       {!isMe && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => void handleReaction(m.userId, 'cheer')}
-                        >
-                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Alkış</span>
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void handleReaction(m.userId, 'cheer')}
+                          >
+                            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Alkış</span>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void handleReaction(m.userId, 'nudge')}
+                          >
+                            <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Dürt</span>
+                          </Button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -412,16 +423,22 @@ export function GroupDetailPage({ groupId }: { groupId: string }) {
             </div>
           )}
 
-          <Button
-            variant="danger"
-            onClick={() => {
-              setSettingsOpen(false);
-              setConfirmLeave(true);
-            }}
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span>Gruptan Ayrıl</span>
-          </Button>
+          {detail.myRole === 'owner' && detail.members.length > 1 ? (
+            <p className="text-[14px] text-[var(--text-secondary)]">
+              Gruptan ayrılmadan önce sahipliği başka bir üyeye devret.
+            </p>
+          ) : (
+            <Button
+              variant="danger"
+              onClick={() => {
+                setSettingsOpen(false);
+                setConfirmLeave(true);
+              }}
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>Gruptan Ayrıl</span>
+            </Button>
+          )}
         </div>
       </SheetModal>
 
