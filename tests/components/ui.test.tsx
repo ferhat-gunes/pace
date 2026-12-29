@@ -175,7 +175,7 @@ describe('ProfilePage', () => {
 
     expect(await screen.findByText('Misafir Modu')).toBeInTheDocument();
     expect(screen.getByText('Tema')).toBeInTheDocument();
-    expect(screen.getByText('Haftanın İlk Günü')).toBeInTheDocument();
+    expect(screen.queryByText('Haftanın İlk Günü')).not.toBeInTheDocument();
     expect(screen.getByText('Veri ve Yedekleme')).toBeInTheDocument();
     expect(screen.queryByText('Hesap ve Güvenlik')).not.toBeInTheDocument();
     expect(screen.queryByText('30 Günlük')).not.toBeInTheDocument();

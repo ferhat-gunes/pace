@@ -59,7 +59,7 @@ Mevcut kod tabanı (`src/`, `functions/`, `migrations/0001–0008`, `DESIGN.md`,
 
 ### 4.2 Günlük ve Haftalık Takip
 - **FR-03 (Hızlı Günlük İşaretleme):** `Bugün` (`/`) ekranında ikili alışkanlıklar tek dokunuşla tamamlanıp geri alınabilmelidir. Miktar alışkanlıkları `-1`/`+1` adım butonları ve doğrudan sayısal giriş sunmalıdır. `at_most` limit alışkanlıklarında hedef aşıldığında kırmızı/amber görsel uyarı + net metin etiketi gösterilmelidir.
-- **FR-04 (Haftalık Tarih Şeridi):** Kullanıcı 7 günlük şerit (`Pzt–Paz`, kullanıcı ayarına göre Pazar başlangıçlı olabilir) üzerinde geriye dönük gün seçip eksik kaydını tamamlayabilmelidir.
+- **FR-04 (Haftalık Tarih Şeridi):** Kullanıcı 7 günlük şerit (`Pzt–Paz`, hafta Pazartesi başlar) üzerinde geriye dönük gün seçip eksik kaydını tamamlayabilmelidir.
 
 ### 4.3 Takvim ve İlerleme Görünümü
 - **FR-05 (Takvim Isı Haritası ve Kırılım):** `/progress` ve `/habits/:id` ekranlarında son 12 haftalık/aylık 5 kademeli ısı haritası (tamamlandı, kısmi, limit aşıldı, planlanmamış/duraklatılmış, boş) sunulmalıdır. Herhangi bir güne tıklandığında o günün özeti gösterilmelidir.

@@ -102,7 +102,7 @@ socialRoutes.patch('/profile', requireAuth, validateJson(updateProfileSchema), a
           displayName: body.displayName ?? user.displayName,
           username: body.username ?? user.username,
           usernameChangedAt,
-          weekStart: body.weekStart ?? user.weekStart,
+          weekStart: 1,
           timezone: body.timezone ?? user.timezone,
           updatedAt: now,
         })
@@ -130,7 +130,7 @@ socialRoutes.patch('/profile', requireAuth, validateJson(updateProfileSchema), a
       displayName: body.displayName ?? user.displayName,
       username: body.username ?? user.username,
       usernameChangedAt,
-      weekStart: body.weekStart ?? user.weekStart,
+      weekStart: 1,
       timezone: body.timezone ?? user.timezone,
     },
   });
@@ -671,7 +671,7 @@ socialRoutes.get('/groups/:id', requireAuth, async (c) => {
     unit: h.unit,
   }));
 
-  const weekDays = weekDaysIso(localDateIsoForTz(user.timezone), user.weekStart);
+  const weekDays = weekDaysIso(localDateIsoForTz(user.timezone), 1);
   const allHabitIds = activeMemberHabits.map((h) => h.id);
   const weekCheckins =
     allHabitIds.length > 0

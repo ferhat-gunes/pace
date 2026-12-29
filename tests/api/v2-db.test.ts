@@ -856,7 +856,7 @@ describe('API v2 with SQLite-backed D1 migrations', () => {
     expect(delBody.error.code).toBe('TRANSFER_REQUIRED');
     expect(delBody.error.details?.groups?.[0]?.name).toBe('Devir Grubu');
 
-    // Re-importing the same guest backup twice does not duplicate habits and saves weekStart=0
+    // Re-importing the same guest backup twice does not duplicate habits and keeps weekStart=1
     const backupPayload = {
       version: 2,
       exportedAt: new Date().toISOString(),
@@ -923,6 +923,6 @@ describe('API v2 with SQLite-backed D1 migrations', () => {
       { headers: { Cookie: owner.cookie } },
       env,
     );
-    expect(((await meRes.json()) as { user: { weekStart: number } }).user.weekStart).toBe(0);
+    expect(((await meRes.json()) as { user: { weekStart: number } }).user.weekStart).toBe(1);
   });
 });

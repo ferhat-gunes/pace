@@ -562,7 +562,7 @@ statsRoutes.get('/', async (c) => {
     data.checkins,
     period,
     localDateIsoForTz(user.timezone),
-    user.weekStart,
+    1,
   );
   return c.json({ period, stats });
 });
@@ -577,7 +577,7 @@ backupExportRoutes.get('/export', async (c) => {
   return c.json({
     version: 2,
     exportedAt: new Date().toISOString(),
-    preferences: { weekStart: user.weekStart },
+    preferences: { weekStart: 1 },
     habits: data.habits,
     checkins: data.checkins,
   });
@@ -620,10 +620,7 @@ backupExportRoutes.post('/import', validateJson(paceBackupSchema), async (c) => 
   // Map imported habit IDs -> fresh server UUIDs (or existing owned IDs) to prevent cross-user PK collisions & re-import duplicates
   const habitIdMap = new Map<string, string>();
   const batchStmts: BatchItem<'sqlite'>[] = [
-    db
-      .update(users)
-      .set({ weekStart: backup.preferences.weekStart, updatedAt: now })
-      .where(eq(users.id, user.id)),
+    db.update(users).set({ weekStart: 1, updatedAt: now }).where(eq(users.id, user.id)),
   ];
   let importedHabits = 0;
 

@@ -224,7 +224,7 @@ flowchart LR
 - **Amaç:** Kullanıcı kimliğini, görünümü, bildirimleri, gizliliği, güvenliği ve veri yedeğini yönetmek.
 - **Ulaşım:** Üst çubuk Avatar veya Sidebar `Profil ve Ayarlar`.
 - **`/profile` Ana Görünümü:** Kullanıcı kartı (Avatar, Ad, `@kullaniciadi`, `30 Günlük Oran`, `Toplam Check-in`, `Aktif Alışkanlıklar`; Misafirse `Hesap Oluştur / Giriş Yap` CTA) + 6 temiz ayar menü satırı:
-  1. `/settings/profile` — **Profil ve Tercihler** (`User`): Görünen ad, `@kullaniciadi`, haftanın ilk günü (`Pazartesi` / `Pazar`), saat dilimi.
+  1. `/settings/profile` — **Profil ve Tercihler** (`User`): Görünen ad, `@kullaniciadi`, saat dilimi. Hafta Pazartesi başlar.
   2. `/settings/notifications` — **Bildirimler ve Hatırlatmalar** (`Bell`): Web Push aç/kapa, günlük hatırlatma saati, `Sessiz Saatler` (`Başlangıç–Bitiş`), sosyal bildirim anahtarı.
   3. `/settings/appearance` — **Görünüm** (`SunMoon`): Tema (`Sistem` / `Açık` / `Koyu`).
   4. `/settings/privacy` — **Gizlilik ve Engellenenler** (`Shield`): Profil görünürlüğü, arkadaş/grup davet izinleri, engellenen kullanıcı listesi.

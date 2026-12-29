@@ -329,7 +329,7 @@ flowchart TD
   Who -- "Hayır" --> GuestCard["Misafir Modu · Giriş Yap / Hesap Oluştur"]
   Who -- "Evet" --> UserCard["Kimlik · @kullaniciadi kopyala · Davet Paylaş · eşitleme satırı"]
 
-  Profile --> LocalPrefs["Tema: Sistem/Açık/Koyu · Haftanın İlk Günü"]
+  Profile --> LocalPrefs["Tema: Sistem/Açık/Koyu"]
   Profile --> Menu{"Ayar satırı"}
   Menu -- "Hesap ve Güvenlik" --> Account["/settings/account"]
   Menu -- "Bildirimler" --> Notif["/settings/notifications"]

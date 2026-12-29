@@ -55,7 +55,6 @@ interface HabitStoreState {
 
   hydrate: () => Promise<void>;
   setSelectedDate: (day: string) => void;
-  setWeekStart: (weekStart: 0 | 1) => Promise<void>;
   completeOnboarding: (presetIds: string[]) => Promise<void>;
   skipOnboarding: () => Promise<void>;
   addHabit: (input: CreateHabitInput) => Promise<Habit>;
@@ -111,10 +110,19 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     hydrateInFlight = (async () => {
       try {
         const { meta, habits, checkins, pendingCount } = await loadPersistedState();
+        const onboardingCompleted = meta.onboardingCompleted || habits.length > 0;
+        if (meta.weekStart !== 1) {
+          await saveMeta({
+            key: 'app',
+            onboardingCompleted,
+            weekStart: 1,
+            lastSyncedAt: meta.lastSyncedAt ?? null,
+          }).catch(() => {});
+        }
         set({
           hydrated: true,
-          onboardingCompleted: meta.onboardingCompleted || habits.length > 0,
-          weekStart: meta.weekStart,
+          onboardingCompleted,
+          weekStart: 1,
           lastSyncedAt: meta.lastSyncedAt ?? null,
           habits,
           checkins,
@@ -135,28 +143,18 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
 
   setSelectedDate: (day) => set({ selectedDate: day }),
 
-  setWeekStart: async (weekStart) => {
-    const onboardingCompleted = get().onboardingCompleted;
-    set({ weekStart });
-    await saveMeta({ key: 'app', onboardingCompleted, weekStart }).catch(() => {});
-  },
-
   completeOnboarding: async (presetIds) => {
     const selectedPresets = STARTER_PRESETS.filter((p) => presetIds.includes(p.id));
     for (const preset of selectedPresets) {
       await get().addHabit(preset.input);
     }
     set({ onboardingCompleted: true });
-    await saveMeta({ key: 'app', onboardingCompleted: true, weekStart: get().weekStart }).catch(
-      () => {},
-    );
+    await saveMeta({ key: 'app', onboardingCompleted: true, weekStart: 1 }).catch(() => {});
   },
 
   skipOnboarding: async () => {
     set({ onboardingCompleted: true });
-    await saveMeta({ key: 'app', onboardingCompleted: true, weekStart: get().weekStart }).catch(
-      () => {},
-    );
+    await saveMeta({ key: 'app', onboardingCompleted: true, weekStart: 1 }).catch(() => {});
   },
 
   addHabit: async (rawInput) => {
@@ -224,9 +222,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       onboardingCompleted: true,
     }));
     await putHabit(habit).catch(() => {});
-    await saveMeta({ key: 'app', onboardingCompleted: true, weekStart: get().weekStart }).catch(
-      () => {},
-    );
+    await saveMeta({ key: 'app', onboardingCompleted: true, weekStart: 1 }).catch(() => {});
 
     if (authUser) {
       try {
@@ -551,7 +547,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       set({ syncState: 'syncing' });
       const data = await habitsApi.list();
       const syncedAt = new Date().toISOString();
-      await replaceAllData(data.habits, data.checkins, authUser.weekStart, {
+      await replaceAllData(data.habits, data.checkins, 1, {
         onboardingCompleted: true,
         clearPending: options.forceReplace,
         lastSyncedAt: syncedAt,
@@ -559,7 +555,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       set({
         habits: data.habits,
         checkins: data.checkins,
-        weekStart: authUser.weekStart,
+        weekStart: 1,
         lastSyncedAt: syncedAt,
         onboardingCompleted: true,
         pendingMigrationCount: 0,
@@ -687,7 +683,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       await saveMeta({
         key: 'app',
         onboardingCompleted: get().onboardingCompleted,
-        weekStart: get().weekStart,
+        weekStart: 1,
         lastSyncedAt: syncedAt,
       }).catch(() => {});
       set({ syncState: 'idle', pendingCount: 0, lastSyncedAt: syncedAt });
@@ -818,7 +814,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
   exportBackup: () => ({
     version: 2,
     exportedAt: new Date().toISOString(),
-    preferences: { weekStart: get().weekStart },
+    preferences: { weekStart: 1 },
     habits: get().habits,
     checkins: get().checkins,
   }),
@@ -829,7 +825,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     if (authUser) {
       await get().flushPendingQueue();
       const res = await habitsApi.importBackup(parsed);
-      useAuthStore.getState().setUser({ ...authUser, weekStart: parsed.preferences.weekStart });
+      useAuthStore.getState().setUser({ ...authUser, weekStart: 1 });
       await get().syncFromServer({ forceReplace: true });
       return {
         habitsCount: res.importedHabits,
@@ -849,7 +845,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
       userId: GUEST_USER_ID,
     }));
 
-    await replaceAllData(sanitizedHabits, sanitizedCheckins, parsed.preferences.weekStart, {
+    await replaceAllData(sanitizedHabits, sanitizedCheckins, 1, {
       onboardingCompleted: true,
       clearPending: true,
       lastSyncedAt: null,
@@ -857,7 +853,7 @@ export const useHabitStore = create<HabitStoreState>((set, get) => ({
     set({
       habits: sanitizedHabits,
       checkins: sanitizedCheckins,
-      weekStart: parsed.preferences.weekStart,
+      weekStart: 1,
       onboardingCompleted: true,
       pendingCount: 0,
       lastSyncedAt: null,

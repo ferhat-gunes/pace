@@ -50,12 +50,9 @@ function formatSyncTime(iso: string | null): string | null {
 export function ProfilePage() {
   const user = useAuthStore((s) => s.user);
   const pushEnabled = useAuthStore((s) => s.pushEnabled);
-  const setUser = useAuthStore((s) => s.setUser);
   const logout = useAuthStore((s) => s.logout);
 
   const habits = useHabitStore((s) => s.habits);
-  const weekStart = useHabitStore((s) => s.weekStart);
-  const setWeekStart = useHabitStore((s) => s.setWeekStart);
   const syncState = useHabitStore((s) => s.syncState);
   const pendingCount = useHabitStore((s) => s.pendingCount);
   const syncConflict = useHabitStore((s) => s.syncConflict);
@@ -127,25 +124,6 @@ export function ProfilePage() {
     } finally {
       setSharingInvite(false);
     }
-  };
-
-  const handleWeekStartChange = async (val: '1' | '0') => {
-    const prev = weekStart;
-    const next = val === '0' ? 0 : 1;
-    await setWeekStart(next);
-    if (user) {
-      try {
-        const res = await socialApi.updateProfile({ weekStart: next });
-        setUser(res.user);
-      } catch (err) {
-        await setWeekStart(prev);
-        toast.error(
-          err instanceof ApiClientError ? err.message : 'Hafta başlangıcı sunucuya kaydedilemedi.',
-        );
-        return;
-      }
-    }
-    toast.success('Hafta başlangıcı güncellendi.');
   };
 
   const handleCheckUpdate = async () => {
@@ -305,25 +283,6 @@ export function ProfilePage() {
               { value: 'system', label: 'Sistem' },
               { value: 'light', label: 'Açık' },
               { value: 'dark', label: 'Koyu' },
-            ]}
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <span
-            id="pref-weekstart-label"
-            className="type-label font-semibold text-[var(--text-primary)]"
-          >
-            Haftanın İlk Günü
-          </span>
-          <SegmentedControl<'1' | '0'>
-            ariaLabelledBy="pref-weekstart-label"
-            fullWidth
-            value={String(weekStart) as '1' | '0'}
-            onChange={(val) => void handleWeekStartChange(val)}
-            options={[
-              { value: '1', label: 'Pazartesi' },
-              { value: '0', label: 'Pazar' },
             ]}
           />
         </div>

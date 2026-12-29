@@ -183,5 +183,6 @@ describe('useHabitStore (IndexedDB local-first)', () => {
     );
     expect(useHabitStore.getState().habits[0]?.userId).toBe('guest-local');
     expect(useHabitStore.getState().habits[0]?.groupId).toBeNull();
+    expect(useHabitStore.getState().weekStart).toBe(1);
   });
 });
